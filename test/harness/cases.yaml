@@ -45,6 +45,38 @@
     flag_key: flag_variant_number_gt
     variant_key: high
     variant_attachment: null
+- name: variant_number_gt_float_match
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_variant_number_gt
+    entity_id: user-3
+    context:
+      age: "25.5"
+  expected:
+    match: true
+    segment_keys:
+      - seg_number_gt
+    reason: MATCH_EVALUATION_REASON
+    flag_key: flag_variant_number_gt
+    variant_key: high
+    variant_attachment: null
+- name: variant_number_gt_large_int_match
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_variant_number_gt
+    entity_id: user-3
+    context:
+      age: "3000000000"
+  expected:
+    match: true
+    segment_keys:
+      - seg_number_gt
+    reason: MATCH_EVALUATION_REASON
+    flag_key: flag_variant_number_gt
+    variant_key: high
+    variant_attachment: null
 - name: variant_boolean_true_match
   namespace: venus
   type: variant
