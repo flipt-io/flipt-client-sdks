@@ -534,8 +534,8 @@ fn matches_string(evaluation_constraint: &flipt::EvaluationConstraint, v: &str) 
     }
 }
 
-fn oneof_number(v: i32, values: &str) -> Result<bool, Error> {
-    match serde_json::from_str::<Vec<i32>>(values) {
+fn oneof_number(v: f64, values: &str) -> Result<bool, Error> {
+    match serde_json::from_str::<Vec<f64>>(values) {
         Ok(values) => Ok(values.contains(&v)),
         Err(err) => Err(Error::InvalidRequest(format!(
             "error parsing numbers {values}: {err}"
@@ -563,7 +563,7 @@ fn matches_number(
         return Ok(false);
     }
 
-    let v_number = match v.parse::<i32>() {
+    let v_number = match v.parse::<f64>() {
         Ok(v) => v,
         Err(err) => Err(Error::InvalidRequest(format!(
             "error parsing number {v}: {err}"
@@ -583,7 +583,7 @@ fn matches_number(
         _ => {}
     }
 
-    let value_number = match evaluation_constraint.value.parse::<i32>() {
+    let value_number = match evaluation_constraint.value.parse::<f64>() {
         Ok(v) => v,
         Err(err) => Err(Error::InvalidRequest(format!(
             "error parsing number {}: {}",
@@ -952,6 +952,23 @@ mod tests {
     }
 
     #[test]
+    fn test_matches_number_float_and_large_values() {
+        let constraint = |operator: &str, value: &str| flipt::EvaluationConstraint {
+            r#type: flipt::ConstraintComparisonType::Number,
+            property: String::from("number"),
+            operator: String::from(operator),
+            value: String::from(value),
+        };
+
+        assert!(matches_number(&constraint("gt", "1.5"), "2.5").unwrap());
+        assert!(!matches_number(&constraint("lt", "1.5"), "2.5").unwrap());
+        assert!(matches_number(&constraint("eq", "0.5"), "0.5").unwrap());
+        assert!(matches_number(&constraint("gte", "3000000000"), "3000000001").unwrap());
+        assert!(matches_number(&constraint("isoneof", "[1.5, 2.5]"), "2.5").unwrap());
+        assert!(matches_number(&constraint("isnotoneof", "[1.5, 2.5]"), "3").unwrap());
+    }
+
+    #[test]
     fn test_matches_number_failure() {
         let result_one = matches_number(
             &flipt::EvaluationConstraint {
@@ -966,7 +983,7 @@ mod tests {
         assert!(result_one.is_err());
         assert_eq!(
             result_one.err().unwrap().to_string(),
-            "invalid request: error parsing number notanumber: invalid digit found in string"
+            "invalid request: error parsing number notanumber: invalid float literal"
         );
 
         let result_two = matches_number(
@@ -982,7 +999,7 @@ mod tests {
         assert!(result_two.is_err());
         assert_eq!(
             result_two.err().unwrap().to_string(),
-            "invalid request: error parsing number notanumber: invalid digit found in string"
+            "invalid request: error parsing number notanumber: invalid float literal"
         );
     }
 
