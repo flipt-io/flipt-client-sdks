@@ -124,6 +124,68 @@
     flag_key: flag_variant_entity_prefix
     variant_key: match
     variant_attachment: null
+- name: variant_entity_prefix_whitespace_match
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_variant_entity_prefix
+    entity_id: "  user-123  "
+    context: {}
+  expected:
+    match: true
+    segment_keys:
+      - seg_entity_prefix
+    reason: MATCH_EVALUATION_REASON
+    flag_key: flag_variant_entity_prefix
+    variant_key: match
+    variant_attachment: null
+- name: variant_string_empty_whitespace_match
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_variant_string_empty
+    entity_id: user-1
+    context:
+      note: "   "
+  expected:
+    match: true
+    segment_keys:
+      - seg_string_empty
+    reason: MATCH_EVALUATION_REASON
+    flag_key: flag_variant_string_empty
+    variant_key: empty
+    variant_attachment: null
+- name: variant_number_present_whitespace_default
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_variant_number_present
+    entity_id: user-1
+    context:
+      age: "   "
+  expected:
+    match: false
+    segment_keys: []
+    reason: DEFAULT_EVALUATION_REASON
+    flag_key: flag_variant_number_present
+    variant_key: missing
+    variant_attachment: null
+- name: variant_datetime_notpresent_whitespace_match
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_variant_datetime_notpresent
+    entity_id: user-1
+    context:
+      ts: "   "
+  expected:
+    match: true
+    segment_keys:
+      - seg_datetime_notpresent
+    reason: MATCH_EVALUATION_REASON
+    flag_key: flag_variant_datetime_notpresent
+    variant_key: notpresent
+    variant_attachment: null
 - name: variant_any_match
   namespace: venus
   type: variant
