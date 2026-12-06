@@ -995,7 +995,7 @@ mod tests {
 
         let result = fetcher.fetch().await;
 
-        assert!(result.is_ok());
+        assert!(result.is_ok(), "unexpected fetch error: {result:?}");
         assert_eq!(fetcher.etag, None);
         mock.assert();
     }
