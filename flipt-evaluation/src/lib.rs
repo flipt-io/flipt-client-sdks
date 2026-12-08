@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use web_time::Instant;
@@ -636,6 +636,18 @@ fn matches_boolean(
     }
 }
 
+/// Parses RFC 3339 timestamps and plain `YYYY-MM-DD` dates (interpreted as
+/// midnight UTC), matching the Flipt server's `tryParseDateTime`.
+fn parse_datetime(v: &str) -> Result<i64, chrono::ParseError> {
+    match DateTime::parse_from_rfc3339(v) {
+        Ok(t) => Ok(t.timestamp()),
+        Err(e) => match NaiveDate::parse_from_str(v, "%Y-%m-%d") {
+            Ok(d) => Ok(d.and_hms_opt(0, 0, 0).unwrap().and_utc().timestamp()),
+            Err(_) => Err(e),
+        },
+    }
+}
+
 fn matches_datetime(
     evaluation_constraint: &flipt::EvaluationConstraint,
     v: &str,
@@ -656,15 +668,15 @@ fn matches_datetime(
         return Ok(false);
     }
 
-    let d = match DateTime::parse_from_rfc3339(v) {
-        Ok(t) => t.timestamp(),
+    let d = match parse_datetime(v) {
+        Ok(t) => t,
         Err(e) => Err(Error::InvalidRequest(format!(
             "error parsing time {v}: {e}"
         )))?,
     };
 
-    let value = match DateTime::parse_from_rfc3339(&evaluation_constraint.value) {
-        Ok(t) => t.timestamp(),
+    let value = match parse_datetime(&evaluation_constraint.value) {
+        Ok(t) => t,
         Err(e) => Err(Error::InvalidRequest(format!(
             "error parsing time {}: {}",
             &evaluation_constraint.value, e
@@ -887,6 +899,30 @@ mod tests {
             operator: String::from("gte"),
             value: String::from("2006-01-02T15:04:05Z"),
         }, "2006-01-02T16:03:05Z", true),
+        datetime_date_only_value_eq: (&flipt::EvaluationConstraint{
+            r#type: flipt::ConstraintComparisonType::DateTime,
+            property: String::from("date"),
+            operator: String::from("eq"),
+            value: String::from("2006-01-02"),
+        }, "2006-01-02T00:00:00Z", true),
+        datetime_date_only_value_gt: (&flipt::EvaluationConstraint{
+            r#type: flipt::ConstraintComparisonType::DateTime,
+            property: String::from("date"),
+            operator: String::from("gt"),
+            value: String::from("2006-01-02"),
+        }, "2006-01-02T15:04:05Z", true),
+        datetime_date_only_context_lt: (&flipt::EvaluationConstraint{
+            r#type: flipt::ConstraintComparisonType::DateTime,
+            property: String::from("date"),
+            operator: String::from("lt"),
+            value: String::from("2006-01-03T00:00:00Z"),
+        }, "2006-01-02", true),
+        datetime_date_only_both_eq: (&flipt::EvaluationConstraint{
+            r#type: flipt::ConstraintComparisonType::DateTime,
+            property: String::from("date"),
+            operator: String::from("eq"),
+            value: String::from("2006-01-02"),
+        }, "2006-01-02", true),
 
     }
 
