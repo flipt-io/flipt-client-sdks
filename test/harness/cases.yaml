@@ -45,6 +45,38 @@
     flag_key: flag_variant_number_gt
     variant_key: high
     variant_attachment: null
+- name: variant_number_gt_float_match
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_variant_number_gt
+    entity_id: user-3
+    context:
+      age: "25.5"
+  expected:
+    match: true
+    segment_keys:
+      - seg_number_gt
+    reason: MATCH_EVALUATION_REASON
+    flag_key: flag_variant_number_gt
+    variant_key: high
+    variant_attachment: null
+- name: variant_number_gt_large_int_match
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_variant_number_gt
+    entity_id: user-3
+    context:
+      age: "3000000000"
+  expected:
+    match: true
+    segment_keys:
+      - seg_number_gt
+    reason: MATCH_EVALUATION_REASON
+    flag_key: flag_variant_number_gt
+    variant_key: high
+    variant_attachment: null
 - name: variant_boolean_true_match
   namespace: venus
   type: variant
@@ -77,6 +109,69 @@
     flag_key: flag_variant_datetime_gt
     variant_key: future
     variant_attachment: null
+- name: variant_datetime_gt_date_only_match
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_variant_datetime_gt
+    entity_id: user-5
+    context:
+      ts: "2025-01-02"
+  expected:
+    match: true
+    segment_keys:
+      - seg_datetime_gt
+    reason: MATCH_EVALUATION_REASON
+    flag_key: flag_variant_datetime_gt
+    variant_key: future
+    variant_attachment: null
+- name: variant_datetime_date_only_constraint_rfc3339_context_match
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_variant_datetime_date_only
+    entity_id: user-5
+    context:
+      ts: "2024-01-01T00:00:00Z"
+  expected:
+    match: true
+    segment_keys:
+      - seg_datetime_date_only
+    reason: MATCH_EVALUATION_REASON
+    flag_key: flag_variant_datetime_date_only
+    variant_key: match
+    variant_attachment: null
+- name: variant_datetime_date_only_constraint_date_only_context_match
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_variant_datetime_date_only
+    entity_id: user-5
+    context:
+      ts: "2024-01-01"
+  expected:
+    match: true
+    segment_keys:
+      - seg_datetime_date_only
+    reason: MATCH_EVALUATION_REASON
+    flag_key: flag_variant_datetime_date_only
+    variant_key: match
+    variant_attachment: null
+- name: variant_datetime_date_only_constraint_no_match
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_variant_datetime_date_only
+    entity_id: user-5
+    context:
+      ts: "2024-01-02T00:00:00Z"
+  expected:
+    match: false
+    segment_keys: []
+    reason: DEFAULT_EVALUATION_REASON
+    flag_key: flag_variant_datetime_date_only
+    variant_key: nomatch
+    variant_attachment: null
 - name: variant_entity_prefix_match
   namespace: venus
   type: variant
@@ -91,6 +186,68 @@
     reason: MATCH_EVALUATION_REASON
     flag_key: flag_variant_entity_prefix
     variant_key: match
+    variant_attachment: null
+- name: variant_entity_prefix_whitespace_match
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_variant_entity_prefix
+    entity_id: "  user-123  "
+    context: {}
+  expected:
+    match: true
+    segment_keys:
+      - seg_entity_prefix
+    reason: MATCH_EVALUATION_REASON
+    flag_key: flag_variant_entity_prefix
+    variant_key: match
+    variant_attachment: null
+- name: variant_string_empty_whitespace_match
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_variant_string_empty
+    entity_id: user-1
+    context:
+      note: "   "
+  expected:
+    match: true
+    segment_keys:
+      - seg_string_empty
+    reason: MATCH_EVALUATION_REASON
+    flag_key: flag_variant_string_empty
+    variant_key: empty
+    variant_attachment: null
+- name: variant_number_present_whitespace_default
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_variant_number_present
+    entity_id: user-1
+    context:
+      age: "   "
+  expected:
+    match: false
+    segment_keys: []
+    reason: DEFAULT_EVALUATION_REASON
+    flag_key: flag_variant_number_present
+    variant_key: missing
+    variant_attachment: null
+- name: variant_datetime_notpresent_whitespace_match
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_variant_datetime_notpresent
+    entity_id: user-1
+    context:
+      ts: "   "
+  expected:
+    match: true
+    segment_keys:
+      - seg_datetime_notpresent
+    reason: MATCH_EVALUATION_REASON
+    flag_key: flag_variant_datetime_notpresent
+    variant_key: notpresent
     variant_attachment: null
 - name: variant_any_match
   namespace: venus
