@@ -508,10 +508,10 @@ fn matches_string(evaluation_constraint: &flipt::EvaluationConstraint, v: &str) 
 
     match operator {
         "empty" => {
-            return v.is_empty();
+            return v.trim().is_empty();
         }
         "notempty" => {
-            return !v.is_empty();
+            return !v.trim().is_empty();
         }
         _ => {}
     }
@@ -524,8 +524,8 @@ fn matches_string(evaluation_constraint: &flipt::EvaluationConstraint, v: &str) 
     match operator {
         "eq" => v == value,
         "neq" => v != value,
-        "prefix" => v.starts_with(value),
-        "suffix" => v.ends_with(value),
+        "prefix" => v.trim().starts_with(value),
+        "suffix" => v.trim().ends_with(value),
         "isoneof" => oneof_string(v, value),
         "isnotoneof" => !oneof_string(v, value),
         "contains" => v.contains(value),
@@ -551,10 +551,10 @@ fn matches_number(
 
     match operator {
         "notpresent" => {
-            return Ok(v.is_empty());
+            return Ok(v.trim().is_empty());
         }
         "present" => {
-            return Ok(!v.is_empty());
+            return Ok(!v.trim().is_empty());
         }
         _ => {}
     }
@@ -610,10 +610,10 @@ fn matches_boolean(
 
     match operator {
         "notpresent" => {
-            return Ok(v.is_empty());
+            return Ok(v.trim().is_empty());
         }
         "present" => {
-            return Ok(!v.is_empty());
+            return Ok(!v.trim().is_empty());
         }
         _ => {}
     }
@@ -656,10 +656,10 @@ fn matches_datetime(
 
     match operator {
         "notpresent" => {
-            return Ok(v.is_empty());
+            return Ok(v.trim().is_empty());
         }
         "present" => {
-            return Ok(!v.is_empty());
+            return Ok(!v.trim().is_empty());
         }
         _ => {}
     }
@@ -734,6 +734,56 @@ mod tests {
             }
         )*
         }
+    }
+
+    fn constraint(
+        r#type: flipt::ConstraintComparisonType,
+        operator: &str,
+        value: &str,
+    ) -> flipt::EvaluationConstraint {
+        flipt::EvaluationConstraint {
+            r#type,
+            property: String::from("p"),
+            operator: String::from(operator),
+            value: String::from(value),
+        }
+    }
+
+    #[test]
+    fn whitespace_only_values_are_trimmed_like_server() {
+        use flipt::ConstraintComparisonType as T;
+
+        assert!(matches_string(&constraint(T::String, "empty", ""), "  \t"));
+        assert!(!matches_string(&constraint(T::String, "notempty", ""), " "));
+        assert!(matches_string(
+            &constraint(T::String, "prefix", "ab"),
+            "  abc"
+        ));
+        assert!(matches_string(
+            &constraint(T::String, "suffix", "bc"),
+            "abc  "
+        ));
+
+        let (np, p) = (
+            constraint(T::Number, "notpresent", ""),
+            constraint(T::Number, "present", ""),
+        );
+        assert!(matches_number(&np, " ").unwrap());
+        assert!(!matches_number(&p, " ").unwrap());
+
+        let (np, p) = (
+            constraint(T::Boolean, "notpresent", ""),
+            constraint(T::Boolean, "present", ""),
+        );
+        assert!(matches_boolean(&np, " ").unwrap());
+        assert!(!matches_boolean(&p, " ").unwrap());
+
+        let (np, p) = (
+            constraint(T::DateTime, "notpresent", ""),
+            constraint(T::DateTime, "present", ""),
+        );
+        assert!(matches_datetime(&np, " ").unwrap());
+        assert!(!matches_datetime(&p, " ").unwrap());
     }
 
     matches_string_tests! {
