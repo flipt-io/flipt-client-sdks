@@ -62,7 +62,7 @@ func (s *DartSDK) Build(ctx context.Context, client *dagger.Client, container *d
 	renames := []rename{
 		{old: "android_aarch64", new: "android/src/main/jniLibs/arm64-v8a"},
 		{old: "android_armv7", new: "android/src/main/jniLibs/armeabi-v7a"},
-		{old: "ios", new: "ios"},
+		{old: "ios", new: "ios/flipt_client"},
 	}
 
 	if err := os.RemoveAll("staging"); err != nil {
