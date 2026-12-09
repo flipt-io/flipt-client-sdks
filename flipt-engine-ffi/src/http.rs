@@ -976,18 +976,33 @@ mod tests {
 
     #[tokio::test]
     async fn test_http_fetch_invalid_etag_is_ignored() {
-        let mut server = mockito::Server::new_async().await;
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
         // 0x80 is not visible ASCII, so the etag cannot be sent back as a header.
-        let mock = server
-            .mock("GET", "/internal/v1/evaluation/snapshot/namespace/default")
-            .with_status(200)
-            .with_header("content-type", "application/json")
-            .with_header("etag", "\u{80}bad")
-            .with_body(r#"{"namespace": {"key": "default"}, "flags":[]}"#)
-            .create_async()
-            .await;
-
-        let url = server.url();
+        // mockito can't send a non-ASCII header value (http >= 1.6.0 rejects it
+        // in string conversions), so write the response bytes by hand.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move {
+            loop {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                let mut request = [0u8; 4096];
+                let _ = socket.read(&mut request).await;
+                let body = r#"{"namespace": {"key": "default"}, "flags":[]}"#;
+                let mut response =
+                    b"HTTP/1.1 200 OK\r\ncontent-type: application/json\r\netag: ".to_vec();
+                // 0x80 is not visible ASCII, so to_str() rejects it.
+                response.extend_from_slice(b"\x80bad");
+                response.extend_from_slice(
+                    format!(
+                        "\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{}",
+                        body.len(),
+                        body
+                    )
+                    .as_bytes(),
+                );
+                let _ = socket.write_all(&response).await;
+            }
+        });
         let mut fetcher = HTTPFetcherBuilder::new(&url)
             .authentication(Authentication::None)
             .build()
@@ -995,9 +1010,9 @@ mod tests {
 
         let result = fetcher.fetch().await;
 
-        assert!(result.is_ok());
+        assert!(result.is_ok(), "unexpected fetch error: {result:?}");
         assert_eq!(fetcher.etag, None);
-        mock.assert();
+        server.abort();
     }
 
     #[tokio::test]

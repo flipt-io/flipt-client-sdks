@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use web_time::Instant;
@@ -508,10 +508,10 @@ fn matches_string(evaluation_constraint: &flipt::EvaluationConstraint, v: &str) 
 
     match operator {
         "empty" => {
-            return v.is_empty();
+            return v.trim().is_empty();
         }
         "notempty" => {
-            return !v.is_empty();
+            return !v.trim().is_empty();
         }
         _ => {}
     }
@@ -524,8 +524,8 @@ fn matches_string(evaluation_constraint: &flipt::EvaluationConstraint, v: &str) 
     match operator {
         "eq" => v == value,
         "neq" => v != value,
-        "prefix" => v.starts_with(value),
-        "suffix" => v.ends_with(value),
+        "prefix" => v.trim().starts_with(value),
+        "suffix" => v.trim().ends_with(value),
         "isoneof" => oneof_string(v, value),
         "isnotoneof" => !oneof_string(v, value),
         "contains" => v.contains(value),
@@ -534,8 +534,8 @@ fn matches_string(evaluation_constraint: &flipt::EvaluationConstraint, v: &str) 
     }
 }
 
-fn oneof_number(v: i32, values: &str) -> Result<bool, Error> {
-    match serde_json::from_str::<Vec<i32>>(values) {
+fn oneof_number(v: f64, values: &str) -> Result<bool, Error> {
+    match serde_json::from_str::<Vec<f64>>(values) {
         Ok(values) => Ok(values.contains(&v)),
         Err(err) => Err(Error::InvalidRequest(format!(
             "error parsing numbers {values}: {err}"
@@ -551,10 +551,10 @@ fn matches_number(
 
     match operator {
         "notpresent" => {
-            return Ok(v.is_empty());
+            return Ok(v.trim().is_empty());
         }
         "present" => {
-            return Ok(!v.is_empty());
+            return Ok(!v.trim().is_empty());
         }
         _ => {}
     }
@@ -563,7 +563,7 @@ fn matches_number(
         return Ok(false);
     }
 
-    let v_number = match v.parse::<i32>() {
+    let v_number = match v.parse::<f64>() {
         Ok(v) => v,
         Err(err) => Err(Error::InvalidRequest(format!(
             "error parsing number {v}: {err}"
@@ -583,7 +583,7 @@ fn matches_number(
         _ => {}
     }
 
-    let value_number = match evaluation_constraint.value.parse::<i32>() {
+    let value_number = match evaluation_constraint.value.parse::<f64>() {
         Ok(v) => v,
         Err(err) => Err(Error::InvalidRequest(format!(
             "error parsing number {}: {}",
@@ -610,10 +610,10 @@ fn matches_boolean(
 
     match operator {
         "notpresent" => {
-            return Ok(v.is_empty());
+            return Ok(v.trim().is_empty());
         }
         "present" => {
-            return Ok(!v.is_empty());
+            return Ok(!v.trim().is_empty());
         }
         _ => {}
     }
@@ -636,6 +636,18 @@ fn matches_boolean(
     }
 }
 
+/// Parses RFC 3339 timestamps and plain `YYYY-MM-DD` dates (interpreted as
+/// midnight UTC), matching the Flipt server's `tryParseDateTime`.
+fn parse_datetime(v: &str) -> Result<i64, chrono::ParseError> {
+    match DateTime::parse_from_rfc3339(v) {
+        Ok(t) => Ok(t.timestamp()),
+        Err(e) => match NaiveDate::parse_from_str(v, "%Y-%m-%d") {
+            Ok(d) => Ok(d.and_hms_opt(0, 0, 0).unwrap().and_utc().timestamp()),
+            Err(_) => Err(e),
+        },
+    }
+}
+
 fn matches_datetime(
     evaluation_constraint: &flipt::EvaluationConstraint,
     v: &str,
@@ -644,10 +656,10 @@ fn matches_datetime(
 
     match operator {
         "notpresent" => {
-            return Ok(v.is_empty());
+            return Ok(v.trim().is_empty());
         }
         "present" => {
-            return Ok(!v.is_empty());
+            return Ok(!v.trim().is_empty());
         }
         _ => {}
     }
@@ -656,15 +668,15 @@ fn matches_datetime(
         return Ok(false);
     }
 
-    let d = match DateTime::parse_from_rfc3339(v) {
-        Ok(t) => t.timestamp(),
+    let d = match parse_datetime(v) {
+        Ok(t) => t,
         Err(e) => Err(Error::InvalidRequest(format!(
             "error parsing time {v}: {e}"
         )))?,
     };
 
-    let value = match DateTime::parse_from_rfc3339(&evaluation_constraint.value) {
-        Ok(t) => t.timestamp(),
+    let value = match parse_datetime(&evaluation_constraint.value) {
+        Ok(t) => t,
         Err(e) => Err(Error::InvalidRequest(format!(
             "error parsing time {}: {}",
             &evaluation_constraint.value, e
@@ -722,6 +734,56 @@ mod tests {
             }
         )*
         }
+    }
+
+    fn constraint(
+        r#type: flipt::ConstraintComparisonType,
+        operator: &str,
+        value: &str,
+    ) -> flipt::EvaluationConstraint {
+        flipt::EvaluationConstraint {
+            r#type,
+            property: String::from("p"),
+            operator: String::from(operator),
+            value: String::from(value),
+        }
+    }
+
+    #[test]
+    fn whitespace_only_values_are_trimmed_like_server() {
+        use flipt::ConstraintComparisonType as T;
+
+        assert!(matches_string(&constraint(T::String, "empty", ""), "  \t"));
+        assert!(!matches_string(&constraint(T::String, "notempty", ""), " "));
+        assert!(matches_string(
+            &constraint(T::String, "prefix", "ab"),
+            "  abc"
+        ));
+        assert!(matches_string(
+            &constraint(T::String, "suffix", "bc"),
+            "abc  "
+        ));
+
+        let (np, p) = (
+            constraint(T::Number, "notpresent", ""),
+            constraint(T::Number, "present", ""),
+        );
+        assert!(matches_number(&np, " ").unwrap());
+        assert!(!matches_number(&p, " ").unwrap());
+
+        let (np, p) = (
+            constraint(T::Boolean, "notpresent", ""),
+            constraint(T::Boolean, "present", ""),
+        );
+        assert!(matches_boolean(&np, " ").unwrap());
+        assert!(!matches_boolean(&p, " ").unwrap());
+
+        let (np, p) = (
+            constraint(T::DateTime, "notpresent", ""),
+            constraint(T::DateTime, "present", ""),
+        );
+        assert!(matches_datetime(&np, " ").unwrap());
+        assert!(!matches_datetime(&p, " ").unwrap());
     }
 
     matches_string_tests! {
@@ -837,6 +899,30 @@ mod tests {
             operator: String::from("gte"),
             value: String::from("2006-01-02T15:04:05Z"),
         }, "2006-01-02T16:03:05Z", true),
+        datetime_date_only_value_eq: (&flipt::EvaluationConstraint{
+            r#type: flipt::ConstraintComparisonType::DateTime,
+            property: String::from("date"),
+            operator: String::from("eq"),
+            value: String::from("2006-01-02"),
+        }, "2006-01-02T00:00:00Z", true),
+        datetime_date_only_value_gt: (&flipt::EvaluationConstraint{
+            r#type: flipt::ConstraintComparisonType::DateTime,
+            property: String::from("date"),
+            operator: String::from("gt"),
+            value: String::from("2006-01-02"),
+        }, "2006-01-02T15:04:05Z", true),
+        datetime_date_only_context_lt: (&flipt::EvaluationConstraint{
+            r#type: flipt::ConstraintComparisonType::DateTime,
+            property: String::from("date"),
+            operator: String::from("lt"),
+            value: String::from("2006-01-03T00:00:00Z"),
+        }, "2006-01-02", true),
+        datetime_date_only_both_eq: (&flipt::EvaluationConstraint{
+            r#type: flipt::ConstraintComparisonType::DateTime,
+            property: String::from("date"),
+            operator: String::from("eq"),
+            value: String::from("2006-01-02"),
+        }, "2006-01-02", true),
 
     }
 
@@ -952,6 +1038,23 @@ mod tests {
     }
 
     #[test]
+    fn test_matches_number_float_and_large_values() {
+        let constraint = |operator: &str, value: &str| flipt::EvaluationConstraint {
+            r#type: flipt::ConstraintComparisonType::Number,
+            property: String::from("number"),
+            operator: String::from(operator),
+            value: String::from(value),
+        };
+
+        assert!(matches_number(&constraint("gt", "1.5"), "2.5").unwrap());
+        assert!(!matches_number(&constraint("lt", "1.5"), "2.5").unwrap());
+        assert!(matches_number(&constraint("eq", "0.5"), "0.5").unwrap());
+        assert!(matches_number(&constraint("gte", "3000000000"), "3000000001").unwrap());
+        assert!(matches_number(&constraint("isoneof", "[1.5, 2.5]"), "2.5").unwrap());
+        assert!(matches_number(&constraint("isnotoneof", "[1.5, 2.5]"), "3").unwrap());
+    }
+
+    #[test]
     fn test_matches_number_failure() {
         let result_one = matches_number(
             &flipt::EvaluationConstraint {
@@ -966,7 +1069,7 @@ mod tests {
         assert!(result_one.is_err());
         assert_eq!(
             result_one.err().unwrap().to_string(),
-            "invalid request: error parsing number notanumber: invalid digit found in string"
+            "invalid request: error parsing number notanumber: invalid float literal"
         );
 
         let result_two = matches_number(
@@ -982,7 +1085,7 @@ mod tests {
         assert!(result_two.is_err());
         assert_eq!(
             result_two.err().unwrap().to_string(),
-            "invalid request: error parsing number notanumber: invalid digit found in string"
+            "invalid request: error parsing number notanumber: invalid float literal"
         );
     }
 
