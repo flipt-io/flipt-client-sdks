@@ -9,3 +9,8 @@ pubspec.lock
 
 # Native engine binaries placed locally for tests
 native/
+
+# Placed by the release packaging step
+ios/flipt_client/FliptEngineFFI.xcframework/
+ios/flipt_client/.build/
+ios/flipt_client/.swiftpm/
