@@ -14,7 +14,7 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md).
 
 - [Rust](https://www.rust-lang.org/tools/install)
 - [wasm-pack](https://rustwasm.github.io/wasm-pack/installer/)
-- [wasm-bindgen](https://rustwasm.github.io/wasm-bindgen/)
+- [wasm-bindgen](https://wasm-bindgen.github.io/wasm-bindgen/)
 
 ### Build
 
