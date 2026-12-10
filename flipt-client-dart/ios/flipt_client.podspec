@@ -10,7 +10,8 @@ Pod::Spec.new do |s|
   s.dependency 'Flutter'
 
   s.platform         = :ios, '11.0'
-  s.vendored_frameworks = 'FliptEngineFFI.xcframework'
-  s.source_files = 'Classes/**/*.{h,m}'
+  s.vendored_frameworks = 'flipt_client/FliptEngineFFI.xcframework'
+  s.source_files = 'flipt_client/Sources/flipt_client/**/*.{h,m}'
+  s.public_header_files = 'flipt_client/Sources/flipt_client/include/**/*.h'
   s.pod_target_xcconfig = { 'EXCLUDED_ARCHS[sdk=iphonesimulator*]' => 'x86_64' }
 end

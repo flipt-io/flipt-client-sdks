@@ -20,7 +20,7 @@ environment:
   flutter: '>=1.20.0'
   sdk: '>=2.17.0 <4.0.0'
 files:
-- ios/FliptEngineFFI.xcframework
+- ios/flipt_client/FliptEngineFFI.xcframework
 flutter:
   plugin:
     platforms:
