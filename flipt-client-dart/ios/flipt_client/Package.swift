@@ -5,7 +5,7 @@ import PackageDescription
 let package = Package(
     name: "flipt_client",
     platforms: [
-        .iOS("12.0"),
+        .iOS("11.0"),
     ],
     products: [
         .library(name: "flipt-client", type: .dynamic, targets: ["flipt_client"])
