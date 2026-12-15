@@ -93,6 +93,212 @@
     flag_key: flag_variant_boolean_true
     variant_key: enabled
     variant_attachment: null
+- name: variant_boolean_true_parse_1_match
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_variant_boolean_true
+    entity_id: user-4
+    context:
+      beta: "1"
+  expected:
+    match: true
+    segment_keys:
+      - seg_boolean_true
+    reason: MATCH_EVALUATION_REASON
+    flag_key: flag_variant_boolean_true
+    variant_key: enabled
+    variant_attachment: null
+- name: variant_boolean_true_parse_t_match
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_variant_boolean_true
+    entity_id: user-4
+    context:
+      beta: "t"
+  expected:
+    match: true
+    segment_keys:
+      - seg_boolean_true
+    reason: MATCH_EVALUATION_REASON
+    flag_key: flag_variant_boolean_true
+    variant_key: enabled
+    variant_attachment: null
+- name: variant_boolean_true_parse_t_upper_match
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_variant_boolean_true
+    entity_id: user-4
+    context:
+      beta: "T"
+  expected:
+    match: true
+    segment_keys:
+      - seg_boolean_true
+    reason: MATCH_EVALUATION_REASON
+    flag_key: flag_variant_boolean_true
+    variant_key: enabled
+    variant_attachment: null
+- name: variant_boolean_true_parse_true_upper_match
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_variant_boolean_true
+    entity_id: user-4
+    context:
+      beta: "TRUE"
+  expected:
+    match: true
+    segment_keys:
+      - seg_boolean_true
+    reason: MATCH_EVALUATION_REASON
+    flag_key: flag_variant_boolean_true
+    variant_key: enabled
+    variant_attachment: null
+- name: variant_boolean_true_parse_true_title_match
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_variant_boolean_true
+    entity_id: user-4
+    context:
+      beta: "True"
+  expected:
+    match: true
+    segment_keys:
+      - seg_boolean_true
+    reason: MATCH_EVALUATION_REASON
+    flag_key: flag_variant_boolean_true
+    variant_key: enabled
+    variant_attachment: null
+- name: variant_boolean_true_parse_false_default
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_variant_boolean_true
+    entity_id: user-4
+    context:
+      beta: "False"
+  expected:
+    match: false
+    segment_keys: []
+    reason: DEFAULT_EVALUATION_REASON
+    flag_key: flag_variant_boolean_true
+    variant_key: disabled
+    variant_attachment: null
+- name: variant_boolean_false_parse_0_match
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_variant_boolean_false
+    entity_id: user-4
+    context:
+      beta: "0"
+  expected:
+    match: true
+    segment_keys:
+      - seg_boolean_false
+    reason: MATCH_EVALUATION_REASON
+    flag_key: flag_variant_boolean_false
+    variant_key: match
+    variant_attachment: null
+- name: variant_boolean_false_parse_f_match
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_variant_boolean_false
+    entity_id: user-4
+    context:
+      beta: "f"
+  expected:
+    match: true
+    segment_keys:
+      - seg_boolean_false
+    reason: MATCH_EVALUATION_REASON
+    flag_key: flag_variant_boolean_false
+    variant_key: match
+    variant_attachment: null
+- name: variant_boolean_false_parse_f_upper_match
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_variant_boolean_false
+    entity_id: user-4
+    context:
+      beta: "F"
+  expected:
+    match: true
+    segment_keys:
+      - seg_boolean_false
+    reason: MATCH_EVALUATION_REASON
+    flag_key: flag_variant_boolean_false
+    variant_key: match
+    variant_attachment: null
+- name: variant_boolean_false_parse_false_match
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_variant_boolean_false
+    entity_id: user-4
+    context:
+      beta: "false"
+  expected:
+    match: true
+    segment_keys:
+      - seg_boolean_false
+    reason: MATCH_EVALUATION_REASON
+    flag_key: flag_variant_boolean_false
+    variant_key: match
+    variant_attachment: null
+- name: variant_boolean_false_parse_false_upper_match
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_variant_boolean_false
+    entity_id: user-4
+    context:
+      beta: "FALSE"
+  expected:
+    match: true
+    segment_keys:
+      - seg_boolean_false
+    reason: MATCH_EVALUATION_REASON
+    flag_key: flag_variant_boolean_false
+    variant_key: match
+    variant_attachment: null
+- name: variant_boolean_false_parse_false_title_match
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_variant_boolean_false
+    entity_id: user-4
+    context:
+      beta: "False"
+  expected:
+    match: true
+    segment_keys:
+      - seg_boolean_false
+    reason: MATCH_EVALUATION_REASON
+    flag_key: flag_variant_boolean_false
+    variant_key: match
+    variant_attachment: null
+- name: variant_boolean_false_parse_true_default
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_variant_boolean_false
+    entity_id: user-4
+    context:
+      beta: "True"
+  expected:
+    match: false
+    segment_keys: []
+    reason: DEFAULT_EVALUATION_REASON
+    flag_key: flag_variant_boolean_false
+    variant_key: nomatch
+    variant_attachment: null
 - name: variant_datetime_gt_match
   namespace: venus
   type: variant
