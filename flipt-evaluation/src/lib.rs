@@ -602,6 +602,16 @@ fn matches_number(
     }
 }
 
+/// Parses boolean strings matching Go's `strconv.ParseBool`, as used by the
+/// Flipt server.
+fn parse_bool(v: &str) -> Option<bool> {
+    match v {
+        "1" | "t" | "T" | "TRUE" | "true" | "True" => Some(true),
+        "0" | "f" | "F" | "FALSE" | "false" | "False" => Some(false),
+        _ => None,
+    }
+}
+
 fn matches_boolean(
     evaluation_constraint: &flipt::EvaluationConstraint,
     v: &str,
@@ -622,12 +632,9 @@ fn matches_boolean(
         return Ok(false);
     }
 
-    let v_bool = match v.parse::<bool>() {
-        Ok(v) => v,
-        Err(err) => Err(Error::InvalidRequest(format!(
-            "error parsing boolean {v}: {err}"
-        )))?,
-    };
+    let v_bool = parse_bool(v).ok_or_else(|| {
+        Error::InvalidRequest(format!("error parsing boolean {v}: invalid boolean value"))
+    })?;
 
     match operator {
         "true" => Ok(v_bool),
@@ -1033,8 +1040,43 @@ mod tests {
         assert!(result.is_err());
         assert_eq!(
             result.err().unwrap().to_string(),
-            "invalid request: error parsing boolean blah: provided string was not `true` or `false`"
+            "invalid request: error parsing boolean blah: invalid boolean value"
         );
+    }
+
+    #[test]
+    fn test_matches_boolean_parse_bool_forms() {
+        let true_constraint = constraint(flipt::ConstraintComparisonType::Boolean, "true", "");
+        let false_constraint = constraint(flipt::ConstraintComparisonType::Boolean, "false", "");
+
+        for v in ["1", "t", "T", "TRUE", "true", "True"] {
+            assert!(
+                matches_boolean(&true_constraint, v).unwrap(),
+                "expected {v:?} to match `true`"
+            );
+            assert!(
+                !matches_boolean(&false_constraint, v).unwrap(),
+                "expected {v:?} not to match `false`"
+            );
+        }
+
+        for v in ["0", "f", "F", "FALSE", "false", "False"] {
+            assert!(
+                matches_boolean(&false_constraint, v).unwrap(),
+                "expected {v:?} to match `false`"
+            );
+            assert!(
+                !matches_boolean(&true_constraint, v).unwrap(),
+                "expected {v:?} not to match `true`"
+            );
+        }
+
+        for v in ["yes", "no", "2", " true", "true ", "tRuE"] {
+            assert!(
+                matches_boolean(&true_constraint, v).is_err(),
+                "expected {v:?} to fail boolean parsing"
+            );
+        }
     }
 
     #[test]
