@@ -10,14 +10,18 @@ Add this to your package's `pubspec.yaml` file:
 
 ```yaml
 dependencies:
-  flipt_client: ^1.0.0
+  flipt_client: ^2.0.0
 ```
 
 Then run `dart pub get` to install the package.
 
+Requires Flutter 3.38.1 or newer and Dart 3.11 or newer (Dart native assets).
+
 ## How Does It Work?
 
 The `flipt-client-dart` library is a wrapper around the [flipt-engine-ffi](https://github.com/flipt-io/flipt-client-sdks/tree/main/flipt-engine-ffi) library.
+
+The prebuilt engine is bundled by the package's Dart native-assets build hook (`hook/build.dart`) for Android and linked on iOS. See [Supported Platforms](#supported-platforms).
 
 All evaluation happens within the SDK, using the shared library built from the [flipt-engine-ffi](https://github.com/flipt-io/flipt-client-sdks/tree/main/flipt-engine-ffi) library.
 
@@ -60,9 +64,14 @@ This SDK supports **mobile platforms only**:
 - iOS arm64 ⚠️ See [iOS Integration](#ios-integration)
 - iOS arm64 (simulator) ⚠️ See [iOS Integration](#ios-integration)
 
-> **Note**: Desktop platforms (Linux, macOS, Windows) are not supported due to pub.dev's 100MB package size limit.
+> **Note**: Desktop platforms (Linux, macOS, Windows) are not supported due to pub.dev's 100MB package size limit. Android `x86_64` (including x86_64 emulators) is not supported either: Flutter still builds it by default, but the package does not include an engine for that ABI.
 
 ## Migration Notes
+
+### 1.x -> 2.0.0
+
+- The FFI engine is now loaded through Dart native assets. This requires Flutter 3.38.1 or newer and Dart 3.11 or newer.
+- No Dart API changes are required. Upgrade Flutter/Dart, then run `flutter clean` and `flutter pub get` if a build still uses the old binary layout.
 
 ### Pre-1.0.0 -> 1.0.0
 
@@ -379,7 +388,7 @@ dart run build_runner build --delete-conflicting-outputs
 
 ### Generate FFI Bindings
 
-To generate the FFI bindings (found in `lib/ffi/bindings.dart`), run:
+To generate the FFI bindings (found in `lib/src/ffi/bindings.dart`), run:
 
 ```bash
 cp ../flipt-engine-ffi/include/flipt_engine.h ffi/flipt_engine.h

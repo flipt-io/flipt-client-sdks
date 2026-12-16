@@ -7,7 +7,7 @@ import 'dart:isolate';
 import 'package:ffi/ffi.dart';
 
 import 'errors.dart';
-import 'ffi/bindings.dart';
+import 'ffi/bindings.dart' as native;
 
 /// A registered state update listener. Closing it unsubscribes; closing twice
 /// is a no-op.
@@ -26,10 +26,6 @@ class StateUpdateSubscription {
 
 const _changed = 'changed';
 
-typedef _WaitNative = Pointer<Char> Function(Pointer<Void>);
-typedef _DestroyStringNative = Void Function(Pointer<Char>);
-typedef _DestroyString = void Function(Pointer<Char>);
-
 /// Owns the helper isolate that waits on the engine for flag state changes,
 /// and fans out to the client's listeners on the client's isolate. Internal to
 /// FliptClient.
@@ -39,8 +35,6 @@ typedef _DestroyString = void Function(Pointer<Char>);
 /// waiting again, so changes that land while listeners run are coalesced by
 /// the engine into a single follow-up call.
 class StateUpdates {
-  final FliptEngine _bindings;
-  final DynamicLibrary _lib;
   final Pointer<Void> _engine;
   final List<void Function()> _listeners = [];
   bool _closed = false;
@@ -52,7 +46,7 @@ class StateUpdates {
   ReceivePort? _port;
   SendPort? _ack;
 
-  StateUpdates(this._lib, this._bindings, this._engine);
+  StateUpdates(this._engine);
 
   StateUpdateSubscription add(void Function() listener) {
     if (_closed) {
@@ -83,7 +77,7 @@ class StateUpdates {
       // A helper waiting for an ack still gets one: its "changed" message is
       // queued on the port, and the handler acks it. Its next wait returns
       // "closed".
-      _bindings.close_state_subscription(subscription);
+      native.close_state_subscription(subscription);
     }
     return true;
   }
@@ -92,7 +86,7 @@ class StateUpdates {
     if (_subscription != null) {
       return;
     }
-    final subscription = _bindings.subscribe_state_updates(_engine);
+    final subscription = native.subscribe_state_updates(_engine);
     if (subscription == nullptr) {
       throw EvaluationError('Failed to subscribe to state updates');
     }
@@ -100,21 +94,9 @@ class StateUpdates {
     _subscription = subscription;
     _port = port;
     port.listen((message) => _onMessage(port, subscription, message));
-    // The helper calls these by address rather than reloading the library,
-    // which could resolve differently (desktop paths depend on the working
-    // directory).
-    final wait =
-        _lib.lookup<NativeFunction<_WaitNative>>('wait_for_state_update');
-    final destroyString =
-        _lib.lookup<NativeFunction<_DestroyStringNative>>('destroy_string');
     Isolate.spawn(
       _waitLoop,
-      [
-        port.sendPort,
-        subscription.address,
-        wait.address,
-        destroyString.address,
-      ],
+      [port.sendPort, subscription.address],
       debugName: 'flipt-state-update',
       onExit: port.sendPort,
       onError: port.sendPort,
@@ -126,7 +108,10 @@ class StateUpdates {
   }
 
   void _onMessage(
-      ReceivePort port, Pointer<Void> subscription, Object? message) {
+    ReceivePort port,
+    Pointer<Void> subscription,
+    Object? message,
+  ) {
     if (message is SendPort) {
       _ack = message;
     } else if (message == _changed) {
@@ -158,7 +143,7 @@ class StateUpdates {
 
   void _onExit(ReceivePort port, Pointer<Void> subscription) {
     port.close();
-    _bindings.destroy_state_subscription(subscription);
+    native.destroy_state_subscription(subscription);
     if (identical(_port, port)) {
       // If the helper died early, the next listener starts a new one.
       _subscription = null;
@@ -168,29 +153,22 @@ class StateUpdates {
   }
 }
 
-/// Runs on the helper isolate: [SendPort to the client, subscription address,
-/// wait_for_state_update address, destroy_string address].
+/// Runs on the helper isolate: [SendPort to the client, subscription address].
 Future<void> _waitLoop(List<Object> args) async {
   final client = args[0] as SendPort;
   final subscription = Pointer<Void>.fromAddress(args[1] as int);
-  final waitForStateUpdate =
-      Pointer<NativeFunction<_WaitNative>>.fromAddress(args[2] as int)
-          .asFunction<_WaitNative>();
-  final destroyString =
-      Pointer<NativeFunction<_DestroyStringNative>>.fromAddress(args[3] as int)
-          .asFunction<_DestroyString>();
   final acks = ReceivePort();
   final ackIterator = StreamIterator(acks);
   client.send(acks.sendPort);
   try {
     while (true) {
-      final resultPtr = waitForStateUpdate(subscription);
+      final resultPtr = native.wait_for_state_update(subscription);
       if (resultPtr == nullptr) {
         client.send('empty response');
         return;
       }
       final json = resultPtr.cast<Utf8>().toDartString();
-      destroyString(resultPtr);
+      native.destroy_string(resultPtr);
       final result = jsonDecode(json) as Map<String, dynamic>;
       if (result['status'] != 'success') {
         client.send(result['error_message'] as String? ?? 'Unknown error');

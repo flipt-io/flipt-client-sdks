@@ -66,7 +66,8 @@ Future<void> _serve(SendPort ready) async {
       response.write(body);
       await response.close();
     } else if (path.startsWith(
-        '/client/v2/environments/default/namespaces/default/stream')) {
+      '/client/v2/environments/default/namespaces/default/stream',
+    )) {
       response.bufferOutput = false;
       // Only one stream at a time; it stays open until the isolate is killed.
       // Writes wait for the previous flush, which the sink requires.
@@ -113,12 +114,17 @@ void main() {
     var calls = 0;
     final evaluated = Completer<bool>();
     late FliptClient client;
-    client = newClient(onStateUpdate: () {
-      calls++;
-      // Evaluating from inside the listener must not deadlock.
-      evaluated.complete(client.evaluateBoolean(
-          flagKey: 'new_flag', entityId: 'e', context: {}).enabled);
-    });
+    client = newClient(
+      onStateUpdate: () {
+        calls++;
+        // Evaluating from inside the listener must not deadlock.
+        evaluated.complete(
+          client
+              .evaluateBoolean(flagKey: 'new_flag', entityId: 'e', context: {})
+              .enabled,
+        );
+      },
+    );
     try {
       // Unchanged polls must not fire the listener.
       await Future<void>.delayed(const Duration(milliseconds: 1500));
@@ -158,9 +164,11 @@ void main() {
       flipt.body = withFlag;
       await fired.future.timeout(wait);
       expect(
-          client.evaluateBoolean(
-              flagKey: 'new_flag', entityId: 'e', context: {}).enabled,
-          isTrue);
+        client
+            .evaluateBoolean(flagKey: 'new_flag', entityId: 'e', context: {})
+            .enabled,
+        isTrue,
+      );
     } finally {
       client.close();
     }
@@ -170,10 +178,12 @@ void main() {
     final done = Completer<void>();
     var laterCalls = 0;
     late FliptClient client;
-    client = newClient(onStateUpdate: () {
-      client.close();
-      done.complete();
-    });
+    client = newClient(
+      onStateUpdate: () {
+        client.close();
+        done.complete();
+      },
+    );
     try {
       // Registered after the closing listener, so it must never run.
       client.addStateUpdateListener(() => laterCalls++);
@@ -182,10 +192,15 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 300));
       expect(laterCalls, 0);
       expect(
-          () =>
-              client.evaluateBoolean(flagKey: 'f', entityId: 'e', context: {}),
-          throwsA(isA<FliptError>()
-              .having((e) => e.message, 'message', 'client is closed')));
+        () => client.evaluateBoolean(flagKey: 'f', entityId: 'e', context: {}),
+        throwsA(
+          isA<FliptError>().having(
+            (e) => e.message,
+            'message',
+            'client is closed',
+          ),
+        ),
+      );
     } finally {
       client.close();
     }
@@ -214,13 +229,15 @@ void main() {
     final added = Completer<void>();
     final addedFired = Completer<void>();
     late FliptClient client;
-    client = newClient(onStateUpdate: () {
-      if (added.isCompleted) return;
-      client.addStateUpdateListener(() {
-        if (!addedFired.isCompleted) addedFired.complete();
-      });
-      added.complete();
-    });
+    client = newClient(
+      onStateUpdate: () {
+        if (added.isCompleted) return;
+        client.addStateUpdateListener(() {
+          if (!addedFired.isCompleted) addedFired.complete();
+        });
+        added.complete();
+      },
+    );
     try {
       flipt.body = withFlag;
       await added.future.timeout(wait);
@@ -236,24 +253,34 @@ void main() {
     final client = newClient(onStateUpdate: () {});
     client.close();
     expect(
-        () => client.addStateUpdateListener(() {}),
-        throwsA(isA<FliptError>()
-            .having((e) => e.message, 'message', 'client is closed')));
+      () => client.addStateUpdateListener(() {}),
+      throwsA(
+        isA<FliptError>().having(
+          (e) => e.message,
+          'message',
+          'client is closed',
+        ),
+      ),
+    );
   });
 
   test('throws from every method after close', () {
     final client = newClient();
     client.close();
     client.close(); // closing twice is a no-op
-    final closed = throwsA(isA<FliptError>()
-        .having((e) => e.message, 'message', 'client is closed'));
+    final closed = throwsA(
+      isA<FliptError>().having((e) => e.message, 'message', 'client is closed'),
+    );
     expect(
-        () => client.evaluateVariant(flagKey: 'f', entityId: 'e', context: {}),
-        closed);
+      () => client.evaluateVariant(flagKey: 'f', entityId: 'e', context: {}),
+      closed,
+    );
     expect(
-        () => client.evaluateBatch(
-            [EvaluationRequest(flagKey: 'f', entityId: 'e', context: {})]),
-        closed);
+      () => client.evaluateBatch([
+        EvaluationRequest(flagKey: 'f', entityId: 'e', context: {}),
+      ]),
+      closed,
+    );
     expect(() => client.listFlags(), closed);
     expect(() => client.getSnapshot(), closed);
   });
@@ -270,10 +297,11 @@ void main() {
   test('a program exits after close', () async {
     // The helper isolate blocks in native code, so close must wake it or the
     // process never exits.
-    final result = await Process.run(Platform.resolvedExecutable,
-        ['run', 'test/fixtures/close_exits.dart', flipt.url]).timeout(
-      const Duration(seconds: 90),
-    );
+    final result = await Process.run(Platform.resolvedExecutable, [
+      'run',
+      'test/fixtures/close_exits.dart',
+      flipt.url,
+    ]).timeout(const Duration(seconds: 90));
     expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
     expect(result.stdout, contains('closed'));
   }, timeout: const Timeout(Duration(seconds: 120)));

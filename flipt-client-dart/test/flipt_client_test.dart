@@ -92,27 +92,41 @@ void main() {
       expect(variant.type, equals('VARIANT_EVALUATION_RESPONSE_TYPE'));
       expect(variant.variantEvaluationResponse!.match, isTrue);
       expect(variant.variantEvaluationResponse!.flagKey, equals('flag1'));
-      expect(variant.variantEvaluationResponse!.reason,
-          equals('MATCH_EVALUATION_REASON'));
       expect(
-          variant.variantEvaluationResponse!.segmentKeys, contains('segment1'));
+        variant.variantEvaluationResponse!.reason,
+        equals('MATCH_EVALUATION_REASON'),
+      );
+      expect(
+        variant.variantEvaluationResponse!.segmentKeys,
+        contains('segment1'),
+      );
 
       final boolean = batch.responses[1];
       expect(boolean.type, equals('BOOLEAN_EVALUATION_RESPONSE_TYPE'));
       expect(
-          boolean.booleanEvaluationResponse!.flagKey, equals('flag_boolean'));
+        boolean.booleanEvaluationResponse!.flagKey,
+        equals('flag_boolean'),
+      );
       expect(boolean.booleanEvaluationResponse!.enabled, isTrue);
-      expect(boolean.booleanEvaluationResponse!.reason,
-          equals('MATCH_EVALUATION_REASON'));
+      expect(
+        boolean.booleanEvaluationResponse!.reason,
+        equals('MATCH_EVALUATION_REASON'),
+      );
 
       final errorResponse = batch.responses[2];
       expect(errorResponse.type, equals('ERROR_EVALUATION_RESPONSE_TYPE'));
       expect(
-          errorResponse.errorEvaluationResponse!.flagKey, equals('notfound'));
-      expect(errorResponse.errorEvaluationResponse!.namespaceKey,
-          equals('default'));
-      expect(errorResponse.errorEvaluationResponse!.reason,
-          equals('NOT_FOUND_ERROR_EVALUATION_REASON'));
+        errorResponse.errorEvaluationResponse!.flagKey,
+        equals('notfound'),
+      );
+      expect(
+        errorResponse.errorEvaluationResponse!.namespaceKey,
+        equals('default'),
+      );
+      expect(
+        errorResponse.errorEvaluationResponse!.reason,
+        equals('NOT_FOUND_ERROR_EVALUATION_REASON'),
+      );
     });
 
     test('List Flags', () async {

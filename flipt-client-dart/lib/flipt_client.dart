@@ -1,5 +1,3 @@
-library flipt_client;
-
 export 'src/errors.dart';
 export 'src/models.dart';
 export 'src/flipt_client.dart';

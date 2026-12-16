@@ -48,9 +48,8 @@ func (s *DartSDK) Build(ctx context.Context, client *dagger.Client, container *d
 	// tmp/android_armv7/
 
 	// we need to convert it to the following structure:
-	// staging/android/src/main/jniLibs/x86_64/
-	// staging/android/src/main/jniLibs/arm64-v8a/
-	// staging/android/src/main/jniLibs/armeabi-v7a/
+	// staging/ffi/android/arm64-v8a/
+	// staging/ffi/android/armeabi-v7a/
 
 	// this is because the Android SDK and iOS SDKs expects the library to be in a specific directory structure based on host OS and architecture
 	// desktop platforms (linux, darwin, windows) are no longer packaged to stay under pub.dev's 100MB limit
@@ -60,8 +59,8 @@ func (s *DartSDK) Build(ctx context.Context, client *dagger.Client, container *d
 	}
 
 	renames := []rename{
-		{old: "android_aarch64", new: "android/src/main/jniLibs/arm64-v8a"},
-		{old: "android_armv7", new: "android/src/main/jniLibs/armeabi-v7a"},
+		{old: "android_aarch64", new: "ffi/android/arm64-v8a"},
+		{old: "android_armv7", new: "ffi/android/armeabi-v7a"},
 		{old: "ios", new: "ios/flipt_client"},
 	}
 
@@ -105,9 +104,9 @@ func (s *DartSDK) Build(ctx context.Context, client *dagger.Client, container *d
 	include := []string{"**/FliptEngineFFI.xcframework/**"}
 	include = append(include, dynamicInclude...)
 
-	container = container.From("ghcr.io/cirruslabs/flutter:stable").
+	container = container.From("ghcr.io/cirruslabs/flutter:3.41.9").
 		WithDirectory("/src", hostDirectory.Directory("flipt-client-dart"), dagger.ContainerWithDirectoryOpts{
-			Exclude: []string{".gitignore", ".dart_tool/"},
+			Exclude: []string{".gitignore", ".dart_tool/", "build/", "native/", "pubspec.lock"},
 		}).
 		WithDirectory("/src", hostDirectory.Directory("staging"), dagger.ContainerWithDirectoryOpts{
 			Include: include,

@@ -106,7 +106,7 @@ var (
 	}
 
 	dartVersions = []containerConfig{
-		{base: "ghcr.io/cirruslabs/flutter:stable", useHTTPS: true},
+		{base: "ghcr.io/cirruslabs/flutter:3.41.9", useHTTPS: true},
 	}
 
 	reactVersions = []containerConfig{
@@ -210,7 +210,7 @@ func run() error {
 	defer client.Close()
 
 	hostDir := client.Host().Directory(".", dagger.HostDirectoryOpts{
-		Exclude:   []string{".github/", "build/", "tmp/", ".git/"},
+		Exclude:   []string{".github/", "build/", "tmp/", ".git/", "target/"},
 		Gitignore: false,
 	})
 
@@ -576,7 +576,7 @@ func dartTests(ctx context.Context, root *dagger.Container, t *testCase) error {
 	_, err := root.
 		WithWorkdir("/src").
 		WithDirectory("/src", t.hostDir.Directory("flipt-client-dart"), dagger.ContainerWithDirectoryOpts{
-			Exclude: []string{".gitignore", ".dart_tool/"},
+			Exclude: []string{".gitignore", ".dart_tool/", "build/", "native/", "pubspec.lock"},
 		}).
 		WithDirectory("/src/native/linux_"+string(t.arch), t.engine.Directory(libDir)).
 		WithDirectory("/src/test/fixtures/tls", t.hostDir.Directory("test/fixtures/tls")).
