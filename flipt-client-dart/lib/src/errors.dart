@@ -8,10 +8,10 @@ class FliptError implements Exception {
 
 /// Thrown when a validation error occurs.
 class ValidationError extends FliptError {
-  ValidationError(String message) : super(message);
+  ValidationError(super.message);
 }
 
 /// Thrown when an evaluation error occurs.
 class EvaluationError extends FliptError {
-  EvaluationError(String message) : super(message);
+  EvaluationError(super.message);
 }

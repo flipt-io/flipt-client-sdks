@@ -1,11 +1,19 @@
 # https://dart.dev/guides/libraries/private-files
 # Created by `dart pub`
 .dart_tool/
+build/
 
 # Avoid committing pubspec.lock for library packages; see
 # https://dart.dev/guides/libraries/private-files#pubspeclock.
 pubspec.lock
 *.h
+!ios/flipt_client/Sources/flipt_client/include/flipt_client/FliptClient.h
 
 # Native engine binaries placed locally for tests
-native/
+native/*
+!native/.gitkeep
+
+# Placed by the release packaging step
+ios/flipt_client/FliptEngineFFI.xcframework/
+ios/flipt_client/.build/
+ios/flipt_client/.swiftpm/

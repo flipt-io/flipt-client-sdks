@@ -3,8 +3,8 @@ module go.flipt.io/flipt/client-sdks/test
 go 1.26.1
 
 require (
-	dagger.io/dagger v0.21.9
-	golang.org/x/sync v0.20.0
+	dagger.io/dagger v0.21.12
+	golang.org/x/sync v0.25.0
 )
 
 require (

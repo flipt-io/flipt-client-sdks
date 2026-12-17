@@ -9,3 +9,6 @@ name: FliptEngine
 description: Auto-generated FFI bindings for flipt_engine
 compiler-opts:
   - "-Iffi"
+
+ffi-native:
+  asset-id: 'package:flipt_client/ffi/bindings.dart'
