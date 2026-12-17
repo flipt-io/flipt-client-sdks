@@ -700,9 +700,7 @@ fn matches_datetime(
 }
 
 fn parse_semver(v: &str) -> Result<Version, semver::Error> {
-    let trimmed = v.trim();
-    let normalized = trimmed.strip_prefix('v').unwrap_or(trimmed);
-    Version::parse(normalized)
+    Version::parse(v.trim())
 }
 
 fn oneof_semver(v: &Version, values: &str) -> Result<bool, Error> {
@@ -890,7 +888,6 @@ mod tests {
         semver_empty_context_value: (&constraint(flipt::ConstraintComparisonType::Semver, "eq", "1.0.0"), "", false),
         semver_unknown_operator: (&constraint(flipt::ConstraintComparisonType::Semver, "unknown", "1.0.0"), "1.0.0", false),
         semver_eq_exact: (&constraint(flipt::ConstraintComparisonType::Semver, "eq", "1.2.3"), "1.2.3", true),
-        semver_eq_v_prefix: (&constraint(flipt::ConstraintComparisonType::Semver, "eq", "v1.2.3"), "1.2.3", true),
         semver_eq_build_metadata_ignored: (&constraint(flipt::ConstraintComparisonType::Semver, "eq", "1.2.3+build1"), "1.2.3+build2", true),
         semver_eq_false: (&constraint(flipt::ConstraintComparisonType::Semver, "eq", "1.2.3"), "1.2.4", false),
         semver_neq: (&constraint(flipt::ConstraintComparisonType::Semver, "neq", "1.2.3"), "1.2.4", true),
@@ -911,7 +908,7 @@ mod tests {
         semver_gte_greater: (&constraint(flipt::ConstraintComparisonType::Semver, "gte", "1.2.3"), "1.2.4", true),
         semver_gte_equal: (&constraint(flipt::ConstraintComparisonType::Semver, "gte", "1.2.3"), "1.2.3", true),
         semver_gte_less_false: (&constraint(flipt::ConstraintComparisonType::Semver, "gte", "1.2.3"), "1.2.2", false),
-        semver_isoneof_match: (&constraint(flipt::ConstraintComparisonType::Semver, "isoneof", r#"["1.0.0", "v1.2.3", "2.0.0"]"#), "1.2.3+build1", true),
+        semver_isoneof_match: (&constraint(flipt::ConstraintComparisonType::Semver, "isoneof", r#"["1.0.0", "1.2.3", "2.0.0"]"#), "1.2.3+build1", true),
         semver_isoneof_absent: (&constraint(flipt::ConstraintComparisonType::Semver, "isoneof", r#"["1.0.0", "2.0.0"]"#), "1.2.3", false),
         semver_isnotoneof_match: (&constraint(flipt::ConstraintComparisonType::Semver, "isnotoneof", r#"["1.0.0", "2.0.0"]"#), "1.2.3", true),
         semver_isnotoneof_absent: (&constraint(flipt::ConstraintComparisonType::Semver, "isnotoneof", r#"["1.0.0", "1.2.3"]"#), "1.2.3", false),
@@ -923,6 +920,12 @@ mod tests {
 
         assert!(matches_semver(&constraint(T::Semver, "eq", "invalid-semver"), "1.0.0").is_err());
         assert!(matches_semver(&constraint(T::Semver, "eq", "1.0.0"), "invalid-semver").is_err());
+
+        // strict SemVer 2.0.0: no "v" prefix, partial versions or leading zeros
+        for v in ["v1.2.3", "1.2", "1", "01.2.3"] {
+            assert!(matches_semver(&constraint(T::Semver, "eq", "1.2.3"), v).is_err());
+            assert!(matches_semver(&constraint(T::Semver, "eq", v), "1.2.3").is_err());
+        }
         assert!(matches_semver(
             &constraint(T::Semver, "isoneof", r#"["invalid json"#),
             "1.2.3"
