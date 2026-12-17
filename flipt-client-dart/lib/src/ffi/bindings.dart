@@ -8,87 +8,78 @@ import 'dart:ffi' as ffi;
 class FliptEngine {
   /// Holds the symbol lookup function.
   final ffi.Pointer<T> Function<T extends ffi.NativeType>(String symbolName)
-      _lookup;
+  _lookup;
 
   /// The symbols are looked up in [dynamicLibrary].
   FliptEngine(ffi.DynamicLibrary dynamicLibrary)
-      : _lookup = dynamicLibrary.lookup;
+    : _lookup = dynamicLibrary.lookup;
 
   /// The symbols are looked up with [lookup].
   FliptEngine.fromLookup(
-      ffi.Pointer<T> Function<T extends ffi.NativeType>(String symbolName)
-          lookup)
-      : _lookup = lookup;
+    ffi.Pointer<T> Function<T extends ffi.NativeType>(String symbolName) lookup,
+  ) : _lookup = lookup;
 
   /// # Safety
   ///
   /// This function will initialize an Engine and return a pointer back to the caller.
-  ffi.Pointer<ffi.Void> initialize_engine_ffi(
-    ffi.Pointer<ffi.Char> opts,
-  ) {
-    return _initialize_engine_ffi(
-      opts,
-    );
+  ffi.Pointer<ffi.Void> initialize_engine_ffi(ffi.Pointer<ffi.Char> opts) {
+    return _initialize_engine_ffi(opts);
   }
 
-  late final _initialize_engine_ffiPtr = _lookup<
-      ffi.NativeFunction<
-          ffi.Pointer<ffi.Void> Function(
-              ffi.Pointer<ffi.Char>)>>('initialize_engine_ffi');
+  late final _initialize_engine_ffiPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Void> Function(ffi.Pointer<ffi.Char>)
+        >
+      >('initialize_engine_ffi');
   late final _initialize_engine_ffi = _initialize_engine_ffiPtr
       .asFunction<ffi.Pointer<ffi.Void> Function(ffi.Pointer<ffi.Char>)>();
 
   /// # Safety
   ///
   /// This function will initialize an Engine and return a pointer back to the caller.
-  ffi.Pointer<ffi.Void> initialize_engine(
-    ffi.Pointer<ffi.Char> opts,
-  ) {
-    return _initialize_engine(
-      opts,
-    );
+  ffi.Pointer<ffi.Void> initialize_engine(ffi.Pointer<ffi.Char> opts) {
+    return _initialize_engine(opts);
   }
 
-  late final _initialize_enginePtr = _lookup<
-      ffi.NativeFunction<
-          ffi.Pointer<ffi.Void> Function(
-              ffi.Pointer<ffi.Char>)>>('initialize_engine');
+  late final _initialize_enginePtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Void> Function(ffi.Pointer<ffi.Char>)
+        >
+      >('initialize_engine');
   late final _initialize_engine = _initialize_enginePtr
       .asFunction<ffi.Pointer<ffi.Void> Function(ffi.Pointer<ffi.Char>)>();
 
   /// # Safety
   ///
   /// This function will take in a pointer to the engine and return the current snapshot as a JSON string.
-  ffi.Pointer<ffi.Char> get_snapshot_ffi(
-    ffi.Pointer<ffi.Void> engine_ptr,
-  ) {
-    return _get_snapshot_ffi(
-      engine_ptr,
-    );
+  ffi.Pointer<ffi.Char> get_snapshot_ffi(ffi.Pointer<ffi.Void> engine_ptr) {
+    return _get_snapshot_ffi(engine_ptr);
   }
 
-  late final _get_snapshot_ffiPtr = _lookup<
-      ffi.NativeFunction<
-          ffi.Pointer<ffi.Char> Function(
-              ffi.Pointer<ffi.Void>)>>('get_snapshot_ffi');
+  late final _get_snapshot_ffiPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Void>)
+        >
+      >('get_snapshot_ffi');
   late final _get_snapshot_ffi = _get_snapshot_ffiPtr
       .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Void>)>();
 
   /// # Safety
   ///
   /// This function will take in a pointer to the engine and return the current snapshot as a JSON string.
-  ffi.Pointer<ffi.Char> get_snapshot(
-    ffi.Pointer<ffi.Void> engine_ptr,
-  ) {
-    return _get_snapshot(
-      engine_ptr,
-    );
+  ffi.Pointer<ffi.Char> get_snapshot(ffi.Pointer<ffi.Void> engine_ptr) {
+    return _get_snapshot(engine_ptr);
   }
 
-  late final _get_snapshotPtr = _lookup<
-      ffi.NativeFunction<
-          ffi.Pointer<ffi.Char> Function(
-              ffi.Pointer<ffi.Void>)>>('get_snapshot');
+  late final _get_snapshotPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Void>)
+        >
+      >('get_snapshot');
   late final _get_snapshot = _get_snapshotPtr
       .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Void>)>();
 
@@ -99,19 +90,25 @@ class FliptEngine {
     ffi.Pointer<ffi.Void> engine_ptr,
     ffi.Pointer<ffi.Char> evaluation_request,
   ) {
-    return _evaluate_variant_ffi(
-      engine_ptr,
-      evaluation_request,
-    );
+    return _evaluate_variant_ffi(engine_ptr, evaluation_request);
   }
 
-  late final _evaluate_variant_ffiPtr = _lookup<
-      ffi.NativeFunction<
-          ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Void>,
-              ffi.Pointer<ffi.Char>)>>('evaluate_variant_ffi');
-  late final _evaluate_variant_ffi = _evaluate_variant_ffiPtr.asFunction<
-      ffi.Pointer<ffi.Char> Function(
-          ffi.Pointer<ffi.Void>, ffi.Pointer<ffi.Char>)>();
+  late final _evaluate_variant_ffiPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(
+            ffi.Pointer<ffi.Void>,
+            ffi.Pointer<ffi.Char>,
+          )
+        >
+      >('evaluate_variant_ffi');
+  late final _evaluate_variant_ffi = _evaluate_variant_ffiPtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(
+          ffi.Pointer<ffi.Void>,
+          ffi.Pointer<ffi.Char>,
+        )
+      >();
 
   /// # Safety
   ///
@@ -120,19 +117,25 @@ class FliptEngine {
     ffi.Pointer<ffi.Void> engine_ptr,
     ffi.Pointer<ffi.Char> evaluation_request,
   ) {
-    return _evaluate_variant(
-      engine_ptr,
-      evaluation_request,
-    );
+    return _evaluate_variant(engine_ptr, evaluation_request);
   }
 
-  late final _evaluate_variantPtr = _lookup<
-      ffi.NativeFunction<
-          ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Void>,
-              ffi.Pointer<ffi.Char>)>>('evaluate_variant');
-  late final _evaluate_variant = _evaluate_variantPtr.asFunction<
-      ffi.Pointer<ffi.Char> Function(
-          ffi.Pointer<ffi.Void>, ffi.Pointer<ffi.Char>)>();
+  late final _evaluate_variantPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(
+            ffi.Pointer<ffi.Void>,
+            ffi.Pointer<ffi.Char>,
+          )
+        >
+      >('evaluate_variant');
+  late final _evaluate_variant = _evaluate_variantPtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(
+          ffi.Pointer<ffi.Void>,
+          ffi.Pointer<ffi.Char>,
+        )
+      >();
 
   /// # Safety
   ///
@@ -141,19 +144,25 @@ class FliptEngine {
     ffi.Pointer<ffi.Void> engine_ptr,
     ffi.Pointer<ffi.Char> evaluation_request,
   ) {
-    return _evaluate_boolean_ffi(
-      engine_ptr,
-      evaluation_request,
-    );
+    return _evaluate_boolean_ffi(engine_ptr, evaluation_request);
   }
 
-  late final _evaluate_boolean_ffiPtr = _lookup<
-      ffi.NativeFunction<
-          ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Void>,
-              ffi.Pointer<ffi.Char>)>>('evaluate_boolean_ffi');
-  late final _evaluate_boolean_ffi = _evaluate_boolean_ffiPtr.asFunction<
-      ffi.Pointer<ffi.Char> Function(
-          ffi.Pointer<ffi.Void>, ffi.Pointer<ffi.Char>)>();
+  late final _evaluate_boolean_ffiPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(
+            ffi.Pointer<ffi.Void>,
+            ffi.Pointer<ffi.Char>,
+          )
+        >
+      >('evaluate_boolean_ffi');
+  late final _evaluate_boolean_ffi = _evaluate_boolean_ffiPtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(
+          ffi.Pointer<ffi.Void>,
+          ffi.Pointer<ffi.Char>,
+        )
+      >();
 
   /// # Safety
   ///
@@ -162,19 +171,25 @@ class FliptEngine {
     ffi.Pointer<ffi.Void> engine_ptr,
     ffi.Pointer<ffi.Char> evaluation_request,
   ) {
-    return _evaluate_boolean(
-      engine_ptr,
-      evaluation_request,
-    );
+    return _evaluate_boolean(engine_ptr, evaluation_request);
   }
 
-  late final _evaluate_booleanPtr = _lookup<
-      ffi.NativeFunction<
-          ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Void>,
-              ffi.Pointer<ffi.Char>)>>('evaluate_boolean');
-  late final _evaluate_boolean = _evaluate_booleanPtr.asFunction<
-      ffi.Pointer<ffi.Char> Function(
-          ffi.Pointer<ffi.Void>, ffi.Pointer<ffi.Char>)>();
+  late final _evaluate_booleanPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(
+            ffi.Pointer<ffi.Void>,
+            ffi.Pointer<ffi.Char>,
+          )
+        >
+      >('evaluate_boolean');
+  late final _evaluate_boolean = _evaluate_booleanPtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(
+          ffi.Pointer<ffi.Void>,
+          ffi.Pointer<ffi.Char>,
+        )
+      >();
 
   /// # Safety
   ///
@@ -183,19 +198,25 @@ class FliptEngine {
     ffi.Pointer<ffi.Void> engine_ptr,
     ffi.Pointer<ffi.Char> batch_evaluation_request,
   ) {
-    return _evaluate_batch_ffi(
-      engine_ptr,
-      batch_evaluation_request,
-    );
+    return _evaluate_batch_ffi(engine_ptr, batch_evaluation_request);
   }
 
-  late final _evaluate_batch_ffiPtr = _lookup<
-      ffi.NativeFunction<
-          ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Void>,
-              ffi.Pointer<ffi.Char>)>>('evaluate_batch_ffi');
-  late final _evaluate_batch_ffi = _evaluate_batch_ffiPtr.asFunction<
-      ffi.Pointer<ffi.Char> Function(
-          ffi.Pointer<ffi.Void>, ffi.Pointer<ffi.Char>)>();
+  late final _evaluate_batch_ffiPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(
+            ffi.Pointer<ffi.Void>,
+            ffi.Pointer<ffi.Char>,
+          )
+        >
+      >('evaluate_batch_ffi');
+  late final _evaluate_batch_ffi = _evaluate_batch_ffiPtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(
+          ffi.Pointer<ffi.Void>,
+          ffi.Pointer<ffi.Char>,
+        )
+      >();
 
   /// # Safety
   ///
@@ -204,88 +225,85 @@ class FliptEngine {
     ffi.Pointer<ffi.Void> engine_ptr,
     ffi.Pointer<ffi.Char> batch_evaluation_request,
   ) {
-    return _evaluate_batch(
-      engine_ptr,
-      batch_evaluation_request,
-    );
+    return _evaluate_batch(engine_ptr, batch_evaluation_request);
   }
 
-  late final _evaluate_batchPtr = _lookup<
-      ffi.NativeFunction<
+  late final _evaluate_batchPtr =
+      _lookup<
+        ffi.NativeFunction<
           ffi.Pointer<ffi.Char> Function(
-              ffi.Pointer<ffi.Void>, ffi.Pointer<ffi.Char>)>>('evaluate_batch');
-  late final _evaluate_batch = _evaluate_batchPtr.asFunction<
-      ffi.Pointer<ffi.Char> Function(
-          ffi.Pointer<ffi.Void>, ffi.Pointer<ffi.Char>)>();
+            ffi.Pointer<ffi.Void>,
+            ffi.Pointer<ffi.Char>,
+          )
+        >
+      >('evaluate_batch');
+  late final _evaluate_batch = _evaluate_batchPtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(
+          ffi.Pointer<ffi.Void>,
+          ffi.Pointer<ffi.Char>,
+        )
+      >();
 
   /// # Safety
   ///
   /// This function will take in a pointer to the engine and return a list of flags.
-  ffi.Pointer<ffi.Char> list_flags_ffi(
-    ffi.Pointer<ffi.Void> engine_ptr,
-  ) {
-    return _list_flags_ffi(
-      engine_ptr,
-    );
+  ffi.Pointer<ffi.Char> list_flags_ffi(ffi.Pointer<ffi.Void> engine_ptr) {
+    return _list_flags_ffi(engine_ptr);
   }
 
-  late final _list_flags_ffiPtr = _lookup<
-      ffi.NativeFunction<
-          ffi.Pointer<ffi.Char> Function(
-              ffi.Pointer<ffi.Void>)>>('list_flags_ffi');
+  late final _list_flags_ffiPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Void>)
+        >
+      >('list_flags_ffi');
   late final _list_flags_ffi = _list_flags_ffiPtr
       .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Void>)>();
 
   /// # Safety
   ///
   /// This function will take in a pointer to the engine and return a list of flags.
-  ffi.Pointer<ffi.Char> list_flags(
-    ffi.Pointer<ffi.Void> engine_ptr,
-  ) {
-    return _list_flags(
-      engine_ptr,
-    );
+  ffi.Pointer<ffi.Char> list_flags(ffi.Pointer<ffi.Void> engine_ptr) {
+    return _list_flags(engine_ptr);
   }
 
-  late final _list_flagsPtr = _lookup<
-      ffi.NativeFunction<
-          ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Void>)>>('list_flags');
+  late final _list_flagsPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Void>)
+        >
+      >('list_flags');
   late final _list_flags = _list_flagsPtr
       .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Void>)>();
 
   /// # Safety
   ///
   /// This function will take in a pointer to the engine and destroy it.
-  void destroy_engine_ffi(
-    ffi.Pointer<ffi.Void> engine_ptr,
-  ) {
-    return _destroy_engine_ffi(
-      engine_ptr,
-    );
+  void destroy_engine_ffi(ffi.Pointer<ffi.Void> engine_ptr) {
+    return _destroy_engine_ffi(engine_ptr);
   }
 
   late final _destroy_engine_ffiPtr =
       _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
-          'destroy_engine_ffi');
-  late final _destroy_engine_ffi =
-      _destroy_engine_ffiPtr.asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+        'destroy_engine_ffi',
+      );
+  late final _destroy_engine_ffi = _destroy_engine_ffiPtr
+      .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
 
   /// # Safety
   ///
   /// This function will take in a pointer to the engine and destroy it.
-  void destroy_engine(
-    ffi.Pointer<ffi.Void> engine_ptr,
-  ) {
-    return _destroy_engine(
-      engine_ptr,
-    );
+  void destroy_engine(ffi.Pointer<ffi.Void> engine_ptr) {
+    return _destroy_engine(engine_ptr);
   }
 
   late final _destroy_enginePtr =
       _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
-          'destroy_engine');
-  late final _destroy_engine =
-      _destroy_enginePtr.asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+        'destroy_engine',
+      );
+  late final _destroy_engine = _destroy_enginePtr
+      .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
 
   /// # Safety
   ///
@@ -294,20 +312,25 @@ class FliptEngine {
     ffi.Pointer<ffi.Void> engine_ptr,
     ffi.Pointer<ffi.Char> auth_json,
   ) {
-    return _update_authentication_ffi(
-      engine_ptr,
-      auth_json,
-    );
+    return _update_authentication_ffi(engine_ptr, auth_json);
   }
 
-  late final _update_authentication_ffiPtr = _lookup<
-      ffi.NativeFunction<
-          ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Void>,
-              ffi.Pointer<ffi.Char>)>>('update_authentication_ffi');
-  late final _update_authentication_ffi =
-      _update_authentication_ffiPtr.asFunction<
+  late final _update_authentication_ffiPtr =
+      _lookup<
+        ffi.NativeFunction<
           ffi.Pointer<ffi.Char> Function(
-              ffi.Pointer<ffi.Void>, ffi.Pointer<ffi.Char>)>();
+            ffi.Pointer<ffi.Void>,
+            ffi.Pointer<ffi.Char>,
+          )
+        >
+      >('update_authentication_ffi');
+  late final _update_authentication_ffi = _update_authentication_ffiPtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(
+          ffi.Pointer<ffi.Void>,
+          ffi.Pointer<ffi.Char>,
+        )
+      >();
 
   /// # Safety
   ///
@@ -316,19 +339,25 @@ class FliptEngine {
     ffi.Pointer<ffi.Void> engine_ptr,
     ffi.Pointer<ffi.Char> auth_json,
   ) {
-    return _update_authentication(
-      engine_ptr,
-      auth_json,
-    );
+    return _update_authentication(engine_ptr, auth_json);
   }
 
-  late final _update_authenticationPtr = _lookup<
-      ffi.NativeFunction<
-          ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Void>,
-              ffi.Pointer<ffi.Char>)>>('update_authentication');
-  late final _update_authentication = _update_authenticationPtr.asFunction<
-      ffi.Pointer<ffi.Char> Function(
-          ffi.Pointer<ffi.Void>, ffi.Pointer<ffi.Char>)>();
+  late final _update_authenticationPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(
+            ffi.Pointer<ffi.Void>,
+            ffi.Pointer<ffi.Char>,
+          )
+        >
+      >('update_authentication');
+  late final _update_authentication = _update_authenticationPtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(
+          ffi.Pointer<ffi.Void>,
+          ffi.Pointer<ffi.Char>,
+        )
+      >();
 
   /// # Safety
   ///
@@ -343,15 +372,15 @@ class FliptEngine {
   ffi.Pointer<ffi.Void> subscribe_state_updates_ffi(
     ffi.Pointer<ffi.Void> engine_ptr,
   ) {
-    return _subscribe_state_updates_ffi(
-      engine_ptr,
-    );
+    return _subscribe_state_updates_ffi(engine_ptr);
   }
 
-  late final _subscribe_state_updates_ffiPtr = _lookup<
-      ffi.NativeFunction<
-          ffi.Pointer<ffi.Void> Function(
-              ffi.Pointer<ffi.Void>)>>('subscribe_state_updates_ffi');
+  late final _subscribe_state_updates_ffiPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Void> Function(ffi.Pointer<ffi.Void>)
+        >
+      >('subscribe_state_updates_ffi');
   late final _subscribe_state_updates_ffi = _subscribe_state_updates_ffiPtr
       .asFunction<ffi.Pointer<ffi.Void> Function(ffi.Pointer<ffi.Void>)>();
 
@@ -368,15 +397,15 @@ class FliptEngine {
   ffi.Pointer<ffi.Void> subscribe_state_updates(
     ffi.Pointer<ffi.Void> engine_ptr,
   ) {
-    return _subscribe_state_updates(
-      engine_ptr,
-    );
+    return _subscribe_state_updates(engine_ptr);
   }
 
-  late final _subscribe_state_updatesPtr = _lookup<
-      ffi.NativeFunction<
-          ffi.Pointer<ffi.Void> Function(
-              ffi.Pointer<ffi.Void>)>>('subscribe_state_updates');
+  late final _subscribe_state_updatesPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Void> Function(ffi.Pointer<ffi.Void>)
+        >
+      >('subscribe_state_updates');
   late final _subscribe_state_updates = _subscribe_state_updatesPtr
       .asFunction<ffi.Pointer<ffi.Void> Function(ffi.Pointer<ffi.Void>)>();
 
@@ -391,15 +420,15 @@ class FliptEngine {
   ffi.Pointer<ffi.Char> wait_for_state_update_ffi(
     ffi.Pointer<ffi.Void> subscription_ptr,
   ) {
-    return _wait_for_state_update_ffi(
-      subscription_ptr,
-    );
+    return _wait_for_state_update_ffi(subscription_ptr);
   }
 
-  late final _wait_for_state_update_ffiPtr = _lookup<
-      ffi.NativeFunction<
-          ffi.Pointer<ffi.Char> Function(
-              ffi.Pointer<ffi.Void>)>>('wait_for_state_update_ffi');
+  late final _wait_for_state_update_ffiPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Void>)
+        >
+      >('wait_for_state_update_ffi');
   late final _wait_for_state_update_ffi = _wait_for_state_update_ffiPtr
       .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Void>)>();
 
@@ -414,15 +443,15 @@ class FliptEngine {
   ffi.Pointer<ffi.Char> wait_for_state_update(
     ffi.Pointer<ffi.Void> subscription_ptr,
   ) {
-    return _wait_for_state_update(
-      subscription_ptr,
-    );
+    return _wait_for_state_update(subscription_ptr);
   }
 
-  late final _wait_for_state_updatePtr = _lookup<
-      ffi.NativeFunction<
-          ffi.Pointer<ffi.Char> Function(
-              ffi.Pointer<ffi.Void>)>>('wait_for_state_update');
+  late final _wait_for_state_updatePtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Void>)
+        >
+      >('wait_for_state_update');
   late final _wait_for_state_update = _wait_for_state_updatePtr
       .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Void>)>();
 
@@ -431,17 +460,14 @@ class FliptEngine {
   /// Wakes any thread blocked in `wait_for_state_update` on this subscription
   /// and makes every later wait return `"closed"`. Safe to call from any thread,
   /// and more than once. Does not free the handle.
-  void close_state_subscription_ffi(
-    ffi.Pointer<ffi.Void> subscription_ptr,
-  ) {
-    return _close_state_subscription_ffi(
-      subscription_ptr,
-    );
+  void close_state_subscription_ffi(ffi.Pointer<ffi.Void> subscription_ptr) {
+    return _close_state_subscription_ffi(subscription_ptr);
   }
 
   late final _close_state_subscription_ffiPtr =
       _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
-          'close_state_subscription_ffi');
+        'close_state_subscription_ffi',
+      );
   late final _close_state_subscription_ffi = _close_state_subscription_ffiPtr
       .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
 
@@ -450,17 +476,14 @@ class FliptEngine {
   /// Wakes any thread blocked in `wait_for_state_update` on this subscription
   /// and makes every later wait return `"closed"`. Safe to call from any thread,
   /// and more than once. Does not free the handle.
-  void close_state_subscription(
-    ffi.Pointer<ffi.Void> subscription_ptr,
-  ) {
-    return _close_state_subscription(
-      subscription_ptr,
-    );
+  void close_state_subscription(ffi.Pointer<ffi.Void> subscription_ptr) {
+    return _close_state_subscription(subscription_ptr);
   }
 
   late final _close_state_subscriptionPtr =
       _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
-          'close_state_subscription');
+        'close_state_subscription',
+      );
   late final _close_state_subscription = _close_state_subscriptionPtr
       .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
 
@@ -468,17 +491,14 @@ class FliptEngine {
   ///
   /// Closes and frees a subscription handle. No other thread may be using the
   /// handle, including waiting on it, when this is called.
-  void destroy_state_subscription_ffi(
-    ffi.Pointer<ffi.Void> subscription_ptr,
-  ) {
-    return _destroy_state_subscription_ffi(
-      subscription_ptr,
-    );
+  void destroy_state_subscription_ffi(ffi.Pointer<ffi.Void> subscription_ptr) {
+    return _destroy_state_subscription_ffi(subscription_ptr);
   }
 
   late final _destroy_state_subscription_ffiPtr =
       _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
-          'destroy_state_subscription_ffi');
+        'destroy_state_subscription_ffi',
+      );
   late final _destroy_state_subscription_ffi =
       _destroy_state_subscription_ffiPtr
           .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
@@ -487,51 +507,42 @@ class FliptEngine {
   ///
   /// Closes and frees a subscription handle. No other thread may be using the
   /// handle, including waiting on it, when this is called.
-  void destroy_state_subscription(
-    ffi.Pointer<ffi.Void> subscription_ptr,
-  ) {
-    return _destroy_state_subscription(
-      subscription_ptr,
-    );
+  void destroy_state_subscription(ffi.Pointer<ffi.Void> subscription_ptr) {
+    return _destroy_state_subscription(subscription_ptr);
   }
 
   late final _destroy_state_subscriptionPtr =
       _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
-          'destroy_state_subscription');
+        'destroy_state_subscription',
+      );
   late final _destroy_state_subscription = _destroy_state_subscriptionPtr
       .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
 
   /// # Safety
   ///
   /// This function will take in a pointer to a string and destroy it.
-  void destroy_string_ffi(
-    ffi.Pointer<ffi.Char> ptr,
-  ) {
-    return _destroy_string_ffi(
-      ptr,
-    );
+  void destroy_string_ffi(ffi.Pointer<ffi.Char> ptr) {
+    return _destroy_string_ffi(ptr);
   }
 
   late final _destroy_string_ffiPtr =
       _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Char>)>>(
-          'destroy_string_ffi');
-  late final _destroy_string_ffi =
-      _destroy_string_ffiPtr.asFunction<void Function(ffi.Pointer<ffi.Char>)>();
+        'destroy_string_ffi',
+      );
+  late final _destroy_string_ffi = _destroy_string_ffiPtr
+      .asFunction<void Function(ffi.Pointer<ffi.Char>)>();
 
   /// # Safety
   ///
   /// This function will take in a pointer to a string and destroy it.
-  void destroy_string(
-    ffi.Pointer<ffi.Char> ptr,
-  ) {
-    return _destroy_string(
-      ptr,
-    );
+  void destroy_string(ffi.Pointer<ffi.Char> ptr) {
+    return _destroy_string(ptr);
   }
 
   late final _destroy_stringPtr =
       _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Char>)>>(
-          'destroy_string');
-  late final _destroy_string =
-      _destroy_stringPtr.asFunction<void Function(ffi.Pointer<ffi.Char>)>();
+        'destroy_string',
+      );
+  late final _destroy_string = _destroy_stringPtr
+      .asFunction<void Function(ffi.Pointer<ffi.Char>)>();
 }
