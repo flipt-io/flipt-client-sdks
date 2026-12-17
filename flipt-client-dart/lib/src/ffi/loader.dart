@@ -4,10 +4,7 @@ import 'package:path/path.dart' as path;
 import 'loader_io.dart';
 
 /// Represents the supported CPU architectures
-enum Architecture {
-  x86_64,
-  arm64,
-}
+enum Architecture { x86_64, arm64 }
 
 /// Configuration for platform-specific library details
 class LibraryConfig {

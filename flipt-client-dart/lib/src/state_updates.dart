@@ -103,10 +103,12 @@ class StateUpdates {
     // The helper calls these by address rather than reloading the library,
     // which could resolve differently (desktop paths depend on the working
     // directory).
-    final wait =
-        _lib.lookup<NativeFunction<_WaitNative>>('wait_for_state_update');
-    final destroyString =
-        _lib.lookup<NativeFunction<_DestroyStringNative>>('destroy_string');
+    final wait = _lib.lookup<NativeFunction<_WaitNative>>(
+      'wait_for_state_update',
+    );
+    final destroyString = _lib.lookup<NativeFunction<_DestroyStringNative>>(
+      'destroy_string',
+    );
     Isolate.spawn(
       _waitLoop,
       [
@@ -126,7 +128,10 @@ class StateUpdates {
   }
 
   void _onMessage(
-      ReceivePort port, Pointer<Void> subscription, Object? message) {
+    ReceivePort port,
+    Pointer<Void> subscription,
+    Object? message,
+  ) {
     if (message is SendPort) {
       _ack = message;
     } else if (message == _changed) {
@@ -173,12 +178,13 @@ class StateUpdates {
 Future<void> _waitLoop(List<Object> args) async {
   final client = args[0] as SendPort;
   final subscription = Pointer<Void>.fromAddress(args[1] as int);
-  final waitForStateUpdate =
-      Pointer<NativeFunction<_WaitNative>>.fromAddress(args[2] as int)
-          .asFunction<_WaitNative>();
+  final waitForStateUpdate = Pointer<NativeFunction<_WaitNative>>.fromAddress(
+    args[2] as int,
+  ).asFunction<_WaitNative>();
   final destroyString =
-      Pointer<NativeFunction<_DestroyStringNative>>.fromAddress(args[3] as int)
-          .asFunction<_DestroyString>();
+      Pointer<NativeFunction<_DestroyStringNative>>.fromAddress(
+        args[3] as int,
+      ).asFunction<_DestroyString>();
   final acks = ReceivePort();
   final ackIterator = StreamIterator(acks);
   client.send(acks.sendPort);

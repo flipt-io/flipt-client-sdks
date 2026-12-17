@@ -62,9 +62,7 @@ class FliptClient {
     final optsUtf8 = optsJson.toNativeUtf8();
 
     try {
-      _engine = _bindings.initialize_engine(
-        optsUtf8.cast<Char>(),
-      );
+      _engine = _bindings.initialize_engine(optsUtf8.cast<Char>());
     } finally {
       calloc.free(optsUtf8);
     }
@@ -96,8 +94,10 @@ class FliptClient {
     final requestJson = jsonEncode(request.toJson());
     final requestUtf8 = requestJson.toNativeUtf8();
 
-    final resultPtr =
-        _bindings.evaluate_variant(_engine, requestUtf8.cast<Char>());
+    final resultPtr = _bindings.evaluate_variant(
+      _engine,
+      requestUtf8.cast<Char>(),
+    );
     final result = _pointerToString(resultPtr);
     _bindings.destroy_string(resultPtr);
     calloc.free(requestUtf8);
@@ -110,7 +110,8 @@ class FliptClient {
 
     if (response.status != Status.success) {
       throw EvaluationError(
-          'Failed to evaluate variant: ${response.errorMessage}');
+        'Failed to evaluate variant: ${response.errorMessage}',
+      );
     }
 
     return response.result!;
@@ -138,8 +139,10 @@ class FliptClient {
     final requestJson = jsonEncode(request.toJson());
     final requestUtf8 = requestJson.toNativeUtf8();
 
-    final resultPtr =
-        _bindings.evaluate_boolean(_engine, requestUtf8.cast<Char>());
+    final resultPtr = _bindings.evaluate_boolean(
+      _engine,
+      requestUtf8.cast<Char>(),
+    );
     final result = _pointerToString(resultPtr);
     _bindings.destroy_string(resultPtr);
     calloc.free(requestUtf8);
@@ -152,7 +155,8 @@ class FliptClient {
 
     if (response.status != Status.success) {
       throw EvaluationError(
-          'Failed to evaluate boolean: ${response.errorMessage}');
+        'Failed to evaluate boolean: ${response.errorMessage}',
+      );
     }
 
     return response.result!;
@@ -166,8 +170,10 @@ class FliptClient {
     final requestsJson = jsonEncode(requests.map((r) => r.toJson()).toList());
     final requestsUtf8 = requestsJson.toNativeUtf8();
 
-    final resultPtr =
-        _bindings.evaluate_batch(_engine, requestsUtf8.cast<Char>());
+    final resultPtr = _bindings.evaluate_batch(
+      _engine,
+      requestsUtf8.cast<Char>(),
+    );
     final result = _pointerToString(resultPtr);
     _bindings.destroy_string(resultPtr);
     calloc.free(requestsUtf8);
@@ -179,7 +185,8 @@ class FliptClient {
 
     if (response.status != Status.success) {
       throw EvaluationError(
-          'Failed to evaluate batch: ${response.errorMessage}');
+        'Failed to evaluate batch: ${response.errorMessage}',
+      );
     }
 
     return response.result!;
@@ -191,8 +198,9 @@ class FliptClient {
     final result = _pointerToString(resultPtr);
     _bindings.destroy_string(resultPtr);
 
-    final response =
-        FlagListResponse.fromJson(jsonDecode(result) as Map<String, dynamic>);
+    final response = FlagListResponse.fromJson(
+      jsonDecode(result) as Map<String, dynamic>,
+    );
 
     if (response.status != Status.success) {
       throw EvaluationError('Failed to list flags: ${response.errorMessage}');
