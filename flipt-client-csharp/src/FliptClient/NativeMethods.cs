@@ -7,44 +7,42 @@ namespace FliptClient
 {
     internal static class NativeMethods
     {
-        private static IntPtr _nativeLibraryHandle;
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        public delegate nint InitializeEngineDelegate(string opts);
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        public delegate IntPtr InitializeEngineDelegate(string opts);
+        public delegate nint EvaluateVariantDelegate(nint engine, string request);
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        public delegate IntPtr EvaluateVariantDelegate(IntPtr engine, string request);
+        public delegate nint EvaluateBooleanDelegate(nint engine, string request);
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        public delegate IntPtr EvaluateBooleanDelegate(IntPtr engine, string request);
+        public delegate nint EvaluateBatchDelegate(nint engine, string request);
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        public delegate IntPtr EvaluateBatchDelegate(IntPtr engine, string request);
+        public delegate nint ListFlagsDelegate(nint engine);
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        public delegate IntPtr ListFlagsDelegate(IntPtr engine);
+        public delegate void DestroyEngineDelegate(nint engine);
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        public delegate void DestroyEngineDelegate(IntPtr engine);
+        public delegate void DestroyStringDelegate(nint str);
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        public delegate void DestroyStringDelegate(IntPtr str);
+        public delegate nint GetSnapshotDelegate(nint engine);
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        public delegate IntPtr GetSnapshotDelegate(IntPtr engine);
-
-        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        public delegate IntPtr SubscribeStateUpdatesDelegate(IntPtr engine);
+        public delegate nint SubscribeStateUpdatesDelegate(nint engine);
 
         // Blocks until flag state changes or the subscription closes.
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        public delegate IntPtr WaitForStateUpdateDelegate(IntPtr subscription);
+        public delegate nint WaitForStateUpdateDelegate(nint subscription);
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        public delegate void CloseStateSubscriptionDelegate(IntPtr subscription);
+        public delegate void CloseStateSubscriptionDelegate(nint subscription);
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-        public delegate void DestroyStateSubscriptionDelegate(IntPtr subscription);
+        public delegate void DestroyStateSubscriptionDelegate(nint subscription);
 
         public static InitializeEngineDelegate InitializeEngine;
         public static EvaluateVariantDelegate EvaluateVariant;
@@ -59,6 +57,8 @@ namespace FliptClient
         public static CloseStateSubscriptionDelegate CloseStateSubscription;
         public static DestroyStateSubscriptionDelegate DestroyStateSubscription;
 
+        private static nint _nativeLibraryHandle;
+
         static NativeMethods()
         {
             string libraryPath = GetLibraryName();
@@ -70,7 +70,7 @@ namespace FliptClient
 
             _nativeLibraryHandle = NativeLibrary.Load(libraryPath);
 
-            if (_nativeLibraryHandle == IntPtr.Zero)
+            if (_nativeLibraryHandle == nint.Zero)
             {
                 throw new InvalidOperationException("Failed to load native library, handle is null.");
             }
@@ -152,13 +152,13 @@ namespace FliptClient
         private static T GetDelegate<T>(string functionName)
             where T : Delegate
         {
-            if (_nativeLibraryHandle == IntPtr.Zero)
+            if (_nativeLibraryHandle == nint.Zero)
             {
                 throw new InvalidOperationException("Native library not loaded.");
             }
 
-            IntPtr procAddress = NativeLibrary.GetExport(_nativeLibraryHandle, functionName);
-            if (procAddress == IntPtr.Zero)
+            nint procAddress = NativeLibrary.GetExport(_nativeLibraryHandle, functionName);
+            if (procAddress == nint.Zero)
             {
                 throw new InvalidOperationException($"Function {functionName} not found.");
             }
@@ -166,9 +166,9 @@ namespace FliptClient
             return Marshal.GetDelegateForFunctionPointer<T>(procAddress);
         }
 
-        private static string GetString(IntPtr ptr)
+        private static string GetString(nint ptr)
         {
-            if (ptr == IntPtr.Zero)
+            if (ptr == nint.Zero)
             {
                 return string.Empty;
             }

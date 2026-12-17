@@ -14,7 +14,7 @@ namespace FliptClient
         // Guards _closed, _stateUpdateThread and _stateSubscription. Never held while running
         // listeners, joining the update thread or destroying the engine.
         private readonly object _stateUpdateLock = new object();
-        private IntPtr _engine;
+        private nint _engine;
         private volatile bool _closed;
 
         // Replaced, never mutated, so the update thread can iterate a snapshot without the lock.
@@ -22,7 +22,7 @@ namespace FliptClient
 
         // Started on the first listener. It owns the native subscription and frees it on exit.
         private Thread? _stateUpdateThread;
-        private IntPtr _stateSubscription;
+        private nint _stateSubscription;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="FliptClient"/> class.
@@ -130,7 +130,7 @@ namespace FliptClient
                 Context = context
             };
             string requestJson = JsonSerializer.Serialize(request);
-            IntPtr resultPtr = NativeMethods.EvaluateVariant(_engine, requestJson);
+            nint resultPtr = NativeMethods.EvaluateVariant(_engine, requestJson);
             string resultJson = Marshal.PtrToStringAnsi(resultPtr) ?? throw new FliptException("Failed to get result from native code");
             NativeMethods.DestroyString(resultPtr);
             var result = JsonSerializer.Deserialize<VariantResult>(resultJson) ?? throw new EvaluationException("Failed to deserialize response");
@@ -170,7 +170,7 @@ namespace FliptClient
                 Context = context
             };
             string requestJson = JsonSerializer.Serialize(request);
-            IntPtr resultPtr = NativeMethods.EvaluateBoolean(_engine, requestJson);
+            nint resultPtr = NativeMethods.EvaluateBoolean(_engine, requestJson);
             string resultJson = Marshal.PtrToStringAnsi(resultPtr) ?? throw new FliptException("Failed to get result from native code");
             NativeMethods.DestroyString(resultPtr);
             var result = JsonSerializer.Deserialize<BooleanResult>(resultJson) ?? throw new EvaluationException("Failed to deserialize response");
@@ -194,7 +194,7 @@ namespace FliptClient
             }
 
             string requestJson = JsonSerializer.Serialize(requests);
-            IntPtr resultPtr = NativeMethods.EvaluateBatch(_engine, requestJson);
+            nint resultPtr = NativeMethods.EvaluateBatch(_engine, requestJson);
             string resultJson = Marshal.PtrToStringAnsi(resultPtr) ?? throw new FliptException("Failed to get result from native code");
             NativeMethods.DestroyString(resultPtr);
             var result = JsonSerializer.Deserialize<BatchResult>(resultJson) ?? throw new EvaluationException("Failed to deserialize response");
@@ -212,7 +212,7 @@ namespace FliptClient
         /// <returns></returns>
         public Flag[]? ListFlags()
         {
-            IntPtr resultPtr = NativeMethods.ListFlags(_engine);
+            nint resultPtr = NativeMethods.ListFlags(_engine);
             string resultJson = Marshal.PtrToStringAnsi(resultPtr) ?? throw new FliptException("Failed to get result from native code");
             NativeMethods.DestroyString(resultPtr);
             var result = JsonSerializer.Deserialize<ListFlagsResult>(resultJson) ?? throw new EvaluationException("Failed to deserialize response");
@@ -230,7 +230,7 @@ namespace FliptClient
         /// <returns></returns>
         public string? GetSnapshot()
         {
-            IntPtr resultPtr = NativeMethods.GetSnapshot(_engine);
+            nint resultPtr = NativeMethods.GetSnapshot(_engine);
             string resultStr = Marshal.PtrToStringAnsi(resultPtr) ?? throw new FliptException("Failed to get result from native code");
             NativeMethods.DestroyString(resultPtr);
             return resultStr;
@@ -252,7 +252,7 @@ namespace FliptClient
 
                 _closed = true;
                 thread = _stateUpdateThread;
-                if (_stateSubscription != IntPtr.Zero)
+                if (_stateSubscription != nint.Zero)
                 {
                     // Wakes the update thread if it is waiting. It still owns and frees the handle.
                     NativeMethods.CloseStateSubscription(_stateSubscription);
@@ -265,9 +265,9 @@ namespace FliptClient
                 thread.Join();
             }
 
-            IntPtr engine = _engine;
-            _engine = IntPtr.Zero;
-            if (engine != IntPtr.Zero)
+            nint engine = _engine;
+            _engine = nint.Zero;
+            if (engine != nint.Zero)
             {
                 NativeMethods.DestroyEngine(engine);
             }
@@ -292,8 +292,8 @@ namespace FliptClient
                 return;
             }
 
-            IntPtr subscription = NativeMethods.SubscribeStateUpdates(_engine);
-            if (subscription == IntPtr.Zero)
+            nint subscription = NativeMethods.SubscribeStateUpdates(_engine);
+            if (subscription == nint.Zero)
             {
                 throw new EvaluationException("Failed to subscribe to state updates");
             }
@@ -319,15 +319,15 @@ namespace FliptClient
             _stateUpdateThread = thread;
         }
 
-        private void RunStateUpdateLoop(IntPtr subscription)
+        private void RunStateUpdateLoop(nint subscription)
         {
             try
             {
                 while (!_closed)
                 {
-                    IntPtr resultPtr = NativeMethods.WaitForStateUpdate(subscription);
+                    nint resultPtr = NativeMethods.WaitForStateUpdate(subscription);
                     string? resultJson = Marshal.PtrToStringUTF8(resultPtr);
-                    if (resultPtr != IntPtr.Zero)
+                    if (resultPtr != nint.Zero)
                     {
                         NativeMethods.DestroyString(resultPtr);
                     }
@@ -374,7 +374,7 @@ namespace FliptClient
                 // lock, so Dispose never wakes a handle that is already freed.
                 lock (_stateUpdateLock)
                 {
-                    _stateSubscription = IntPtr.Zero;
+                    _stateSubscription = nint.Zero;
                     NativeMethods.DestroyStateSubscription(subscription);
 
                     // If this thread died early, the next listener starts a new one.
