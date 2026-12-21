@@ -8,7 +8,7 @@ let package = Package(
         .iOS("11.0"),
     ],
     products: [
-        .library(name: "flipt-client", type: .dynamic, targets: ["flipt_client"])
+        .library(name: "flipt-client", targets: ["flipt_client"])
     ],
     dependencies: [
         .package(name: "FlutterFramework", path: "../FlutterFramework")
