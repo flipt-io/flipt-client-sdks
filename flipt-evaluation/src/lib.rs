@@ -105,6 +105,13 @@ impl Default for ErrorEvaluationResponse {
     }
 }
 
+fn crc32_hash_parts(a: &str, b: &str) -> u32 {
+    let mut hasher = crc32fast::Hasher::new();
+    hasher.update(a.as_bytes());
+    hasher.update(b.as_bytes());
+    hasher.finalize()
+}
+
 pub fn variant_evaluation(
     store: &dyn Store,
     namespace: &str,
@@ -243,8 +250,7 @@ pub fn variant_evaluation(
         }
 
         let bucket =
-            crc32fast::hash(format!("{}{}", request.flag_key, request.entity_id).as_bytes())
-                % DEFAULT_TOTAL_BUCKET_NUMBER;
+            crc32_hash_parts(&request.flag_key, &request.entity_id) % DEFAULT_TOTAL_BUCKET_NUMBER;
 
         buckets.sort();
 
@@ -322,8 +328,7 @@ pub fn boolean_evaluation(
 
         if let Some(threshold) = rollout.threshold {
             let normalized_value =
-                (crc32fast::hash(format!("{}{}", request.entity_id, request.flag_key).as_bytes())
-                    % 100) as f32;
+                (crc32_hash_parts(&request.entity_id, &request.flag_key) % 100) as f32;
 
             if normalized_value < threshold.percentage {
                 return Ok(BooleanEvaluationResponse {
@@ -4019,7 +4024,6 @@ mod tests {
         assert!(result.is_ok());
         assert!(!result.unwrap());
     }
-
     #[test]
     fn test_preparsed_constraint_parity() {
         use flipt::ConstraintComparisonType as T;
@@ -4114,6 +4118,16 @@ mod tests {
             assert_eq!(
                 got_preparsed, got_unparsed,
                 "parity mismatch for ({ctype:?}, {operator}, {value}, {ctx_val})"
+            );
+        }
+    }
+
+    #[test]
+    fn crc32_hash_parts_matches_concat() {
+        for (a, b) in [("flag", "entity"), ("", ""), ("é", "日本"), ("ab", "c")] {
+            assert_eq!(
+                crc32_hash_parts(a, b),
+                crc32fast::hash(format!("{a}{b}").as_bytes())
             );
         }
     }
