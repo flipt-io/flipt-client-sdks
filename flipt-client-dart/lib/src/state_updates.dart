@@ -40,7 +40,10 @@ typedef _DestroyString = void Function(Pointer<Char>);
 /// the engine into a single follow-up call.
 class StateUpdates {
   final FliptEngine _bindings;
-  final DynamicLibrary _lib;
+  // Not the library itself: a DynamicLibrary cannot be sent to another isolate,
+  // so holding one would stop the client from being created in one isolate and
+  // used in another.
+  final Pointer<T> Function<T extends NativeType>(String symbolName) _lookup;
   final Pointer<Void> _engine;
   final List<void Function()> _listeners = [];
   bool _closed = false;
@@ -52,7 +55,8 @@ class StateUpdates {
   ReceivePort? _port;
   SendPort? _ack;
 
-  StateUpdates(this._lib, this._bindings, this._engine);
+  StateUpdates(DynamicLibrary lib, this._bindings, this._engine)
+      : _lookup = lib.lookup;
 
   StateUpdateSubscription add(void Function() listener) {
     if (_closed) {
@@ -103,10 +107,9 @@ class StateUpdates {
     // The helper calls these by address rather than reloading the library,
     // which could resolve differently (desktop paths depend on the working
     // directory).
-    final wait =
-        _lib.lookup<NativeFunction<_WaitNative>>('wait_for_state_update');
+    final wait = _lookup<NativeFunction<_WaitNative>>('wait_for_state_update');
     final destroyString =
-        _lib.lookup<NativeFunction<_DestroyStringNative>>('destroy_string');
+        _lookup<NativeFunction<_DestroyStringNative>>('destroy_string');
     Isolate.spawn(
       _waitLoop,
       [
