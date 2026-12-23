@@ -71,7 +71,9 @@ export const useStore = (options: FliptProviderOptions): FliptStore => {
           dataRef.current.client
             .refresh()
             .then((updated) => {
-              if (updated && !clientNotifiesRef.current) {
+              const hadError = dataRef.current.error !== null;
+              dataRef.current.error = null;
+              if (hadError || (updated && !clientNotifiesRef.current)) {
                 notify();
               }
             })
