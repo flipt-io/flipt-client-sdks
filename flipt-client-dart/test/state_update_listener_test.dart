@@ -83,6 +83,10 @@ Future<void> _serve(SendPort ready) async {
   }
 }
 
+// Top level, so the closure sent to the isolate captures only the options.
+Future<FliptClient> _createInIsolate(Options options) =>
+    Isolate.run(() => FliptClient(options: options));
+
 void main() {
   late FakeFlipt flipt;
 
@@ -277,6 +281,40 @@ void main() {
     expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
     expect(result.stdout, contains('closed'));
   }, timeout: const Timeout(Duration(seconds: 120)));
+
+  for (final mode in FetchMode.values) {
+    test('a client created in another isolate gets ${mode.name} updates',
+        () async {
+      // Apps create the client this way because the constructor blocks its
+      // isolate until the first fetch finishes.
+      final options = Options(
+        url: flipt.url,
+        updateInterval: const Duration(seconds: 1),
+        errorStrategy: ErrorStrategy.fallback,
+        fetchMode: mode,
+      );
+      if (mode == FetchMode.streaming) flipt.stream(empty);
+      final client = await _createInIsolate(options);
+      final fired = Completer<void>();
+      try {
+        client.addStateUpdateListener(() {
+          if (!fired.isCompleted) fired.complete();
+        });
+        if (mode == FetchMode.streaming) {
+          flipt.stream(withFlag);
+        } else {
+          flipt.body = withFlag;
+        }
+        await fired.future.timeout(wait);
+        expect(
+            client.evaluateBoolean(
+                flagKey: 'new_flag', entityId: 'e', context: {}).enabled,
+            isTrue);
+      } finally {
+        client.close();
+      }
+    });
+  }
 
   test('does not send onStateUpdate to the engine', () {
     final options = Options(onStateUpdate: () {});
