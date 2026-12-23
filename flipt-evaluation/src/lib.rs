@@ -1768,7 +1768,7 @@ mod tests {
     }
 
     #[test]
-    fn test_evaluator_three_way_split_cumulative_rounding_covers_all_buckets() {
+    fn test_evaluator_three_way_split_cumulative_truncation_covers_all_buckets() {
         let mut mock_store = MockStore::new();
 
         mock_store.expect_get_flag().returning(|_, _| {
