@@ -9,6 +9,7 @@ import {
 import {
   BatchEvaluationResponse,
   BooleanEvaluationResponse,
+  ErrorStrategy,
   FliptClient,
   VariantEvaluationResponse
 } from '@flipt-io/flipt-client-js';
@@ -17,7 +18,8 @@ import {
 jest.mock('@flipt-io/flipt-client-js', () => ({
   FliptClient: {
     init: jest.fn()
-  }
+  },
+  ErrorStrategy: { Fail: 'fail' }
 }));
 
 describe('FliptProvider', () => {
@@ -313,4 +315,90 @@ it('re-renders when the client reports a state update', async () => {
 
   unmount();
   expect(unsubscribe).toHaveBeenCalledTimes(1);
+});
+
+describe('polling recovery', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    jest.useRealTimers();
+  });
+
+  it.each([
+    [false, false],
+    [false, true],
+    [true, false],
+    [true, true]
+  ])(
+    'clears a refresh error when listener support is %s and refresh returns %s',
+    async (supportsListeners, updated) => {
+      const failure = new Error('refresh failed');
+      let onStateUpdate: (() => void) | undefined;
+      const mockClient = {
+        evaluateBoolean: jest.fn().mockReturnValue({ enabled: true }),
+        evaluateVariant: jest.fn().mockReturnValue({ variantKey: 'variant' }),
+        refresh: jest
+          .fn()
+          .mockRejectedValueOnce(failure)
+          .mockImplementationOnce(async () => {
+            if (updated) onStateUpdate?.();
+            return updated;
+          }),
+        ...(supportsListeners && {
+          addStateUpdateListener: (listener: () => void) => {
+            onStateUpdate = listener;
+            return () => {};
+          }
+        })
+      };
+      (FliptClient.init as jest.Mock).mockResolvedValue(mockClient);
+
+      const wrapper = ({ children }: { children: React.ReactNode }) => (
+        <FliptProvider
+          options={{ updateInterval: 1, errorStrategy: ErrorStrategy.Fail }}
+        >
+          {children}
+        </FliptProvider>
+      );
+      const { result, unmount } = renderHook(
+        () => ({
+          boolean: useFliptBoolean('boolean', false, 'user-1'),
+          variant: useFliptVariant('variant', 'fallback', 'user-1'),
+          error: useFliptSelector((_client, _loading, error) => error)
+        }),
+        { wrapper }
+      );
+
+      await act(async () => {});
+      expect(result.current).toEqual({
+        boolean: true,
+        variant: 'variant',
+        error: null
+      });
+
+      await act(async () => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(result.current).toEqual({
+        boolean: false,
+        variant: 'fallback',
+        error: failure
+      });
+
+      await act(async () => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(mockClient.refresh).toHaveBeenCalledTimes(2);
+      expect(result.current).toEqual({
+        boolean: true,
+        variant: 'variant',
+        error: null
+      });
+      unmount();
+    }
+  );
 });
