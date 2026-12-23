@@ -647,6 +647,62 @@
     reason: MATCH_EVALUATION_REASON
     flag_key: flag_cumulative_rounding
     variant_key: variant2
+- name: variant_distribution_bucket_truncation_first_variant
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_distribution_bucket_truncation
+    entity_id: user-94
+    context: {}
+  expected:
+    match: true
+    segment_keys:
+      - seg_bucket_truncation
+    reason: MATCH_EVALUATION_REASON
+    flag_key: flag_distribution_bucket_truncation
+    variant_key: variant1
+- name: variant_distribution_bucket_truncation_second_variant_boundary
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_distribution_bucket_truncation
+    entity_id: user-122
+    context: {}
+  expected:
+    match: true
+    segment_keys:
+      - seg_bucket_truncation
+    reason: MATCH_EVALUATION_REASON
+    flag_key: flag_distribution_bucket_truncation
+    variant_key: variant2
+- name: variant_distribution_bucket_truncation_third_variant_boundary
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_distribution_bucket_truncation
+    entity_id: user-282
+    context: {}
+  expected:
+    match: true
+    segment_keys:
+      - seg_bucket_truncation
+    reason: MATCH_EVALUATION_REASON
+    flag_key: flag_distribution_bucket_truncation
+    variant_key: variant3
+- name: variant_distribution_bucket_truncation_last_variant
+  namespace: venus
+  type: variant
+  request:
+    flag_key: flag_distribution_bucket_truncation
+    entity_id: user-665
+    context: {}
+  expected:
+    match: true
+    segment_keys:
+      - seg_bucket_truncation
+    reason: MATCH_EVALUATION_REASON
+    flag_key: flag_distribution_bucket_truncation
+    variant_key: variant3
 - name: boolean_segment_keys_in_response
   namespace: venus
   type: boolean

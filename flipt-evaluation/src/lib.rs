@@ -242,7 +242,8 @@ pub fn variant_evaluation(
         for (idx, distribution) in valid_distributions.iter().enumerate() {
             let normalized_rollout = (distribution.rollout / total_rollout) * DEFAULT_PERCENT;
             cumulative_rollout += normalized_rollout;
-            let mut bucket = (cumulative_rollout * DEFAULT_PERCENT_MULTIPIER).round() as i32;
+            // truncate, as the server does, so both assign the same variant
+            let mut bucket = (cumulative_rollout * DEFAULT_PERCENT_MULTIPIER) as i32;
             if idx + 1 == valid_distributions.len() {
                 bucket = DEFAULT_TOTAL_BUCKET_NUMBER as i32;
             }
@@ -1698,7 +1699,76 @@ mod tests {
     }
 
     #[test]
-    fn test_evaluator_three_way_split_cumulative_rounding_covers_all_buckets() {
+    fn test_evaluator_distribution_bucket_truncates_like_server() {
+        let mut mock_store = MockStore::new();
+
+        mock_store.expect_get_flag().returning(|_, _| {
+            Some(flipt::Flag {
+                key: String::from("flag"),
+                enabled: true,
+                description: None,
+                r#type: flipt::FlagType::Variant,
+                default_variant: None,
+            })
+        });
+
+        mock_store.expect_get_evaluation_rules().returning(|_, _| {
+            let segments = HashMap::from([(
+                String::from("segment1"),
+                flipt::EvaluationSegment {
+                    segment_key: String::from("segment1"),
+                    match_type: flipt::SegmentMatchType::All,
+                    constraints: vec![],
+                },
+            )]);
+
+            Some(vec![flipt::EvaluationRule {
+                id: String::from("1"),
+                flag_key: String::from("flag"),
+                segments,
+                rank: 1,
+                segment_operator: flipt::SegmentOperator::And,
+            }])
+        });
+
+        mock_store
+            .expect_get_evaluation_distributions()
+            .returning(|_, _| {
+                Some(
+                    [
+                        ("variant1", 33.33),
+                        ("variant2", 33.33),
+                        ("variant3", 33.34),
+                    ]
+                    .into_iter()
+                    .map(|(key, rollout)| flipt::EvaluationDistribution {
+                        rule_id: String::from("1"),
+                        variant_key: String::from(key),
+                        variant_attachment: None,
+                        rollout,
+                    })
+                    .collect(),
+                )
+            });
+
+        // crc32("flaguser-148") % 1000 == 666, the first bucket of variant3:
+        // the server truncates the 66.66% cumulative rollout to bucket 666.
+        let v = variant_evaluation(
+            &mock_store,
+            "default",
+            &EvaluationRequest {
+                flag_key: String::from("flag"),
+                entity_id: String::from("user-148"),
+                context: HashMap::new(),
+            },
+        )
+        .unwrap();
+
+        assert_eq!(v.variant_key, String::from("variant3"));
+    }
+
+    #[test]
+    fn test_evaluator_three_way_split_cumulative_truncation_covers_all_buckets() {
         let mut mock_store = MockStore::new();
 
         mock_store.expect_get_flag().returning(|_, _| {
