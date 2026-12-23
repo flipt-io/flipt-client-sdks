@@ -322,9 +322,24 @@ How listeners behave:
 
 The `flipt-client-dart` library can be used in a Flutter iOS app but requires a few additional steps to integrate.
 
-We're working on making this easier in the future.
+The plugin supports both Swift Package Manager (SPM) and CocoaPods.
 
-### Podfile
+### Swift Package Manager
+
+SPM support requires Flutter 3.44 or later. Turn it on with:
+
+```bash
+flutter config --enable-swift-package-manager
+```
+
+With SPM, Flutter adds the plugin to your app's Xcode project for you, and the Podfile steps below aren't needed.
+
+> [!NOTE]
+> The bundled engine includes only `arm64` slices, for devices and the simulator on Apple Silicon Macs. The iOS simulator on Intel Macs (`x86_64`) isn't supported. SPM can't exclude an architecture the way CocoaPods does, so builds for an Intel simulator fail while resolving the `FliptEngineFFI` package.
+
+### CocoaPods
+
+#### Podfile
 
 Open your app's `ios/Podfile` and comment out the following lines in the `target 'Runner' do` block:
 
@@ -333,9 +348,9 @@ Open your app's `ios/Podfile` and comment out the following lines in the `target
 # use_modular_headers!
 ```
 
-### Troubleshooting
+#### Troubleshooting
 
-#### Missing x86_64
+##### Missing x86_64
 
 If you see errors about missing x86_64, add the following to the `post_install` block of your `Podfile`:
 
