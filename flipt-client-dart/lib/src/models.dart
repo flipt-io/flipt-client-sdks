@@ -98,7 +98,9 @@ class TlsConfig {
 
   /// Creates a TLS configuration for mutual TLS using certificate data.
   static TlsConfig withMutualTlsData(
-      String clientCertData, String clientKeyData) {
+    String clientCertData,
+    String clientKeyData,
+  ) {
     if (clientCertData.isEmpty) {
       throw ValidationError('Client certificate data cannot be empty');
     }
@@ -115,13 +117,15 @@ class TlsConfig {
     if (caCertFile != null && caCertFile!.isNotEmpty) {
       if (!File(caCertFile!).existsSync()) {
         throw ValidationError(
-            'CA certificate file does not exist: $caCertFile');
+          'CA certificate file does not exist: $caCertFile',
+        );
       }
     }
     if (clientCertFile != null && clientCertFile!.isNotEmpty) {
       if (!File(clientCertFile!).existsSync()) {
         throw ValidationError(
-            'Client certificate file does not exist: $clientCertFile');
+          'Client certificate file does not exist: $clientCertFile',
+        );
       }
     }
     if (clientKeyFile != null && clientKeyFile!.isNotEmpty) {
@@ -210,43 +214,43 @@ class Options {
   }
 
   factory Options.fromJson(Map<String, dynamic> json) => Options(
-        url: json['url'] as String? ?? 'http://localhost:8080',
-        environment: json['environment'] as String? ?? 'default',
-        namespace: json['namespace'] as String? ?? 'default',
-        reference: json['reference'] as String?,
-        requestTimeout: json['request_timeout'] != null
-            ? Duration(seconds: json['request_timeout'] as int)
-            : null,
-        updateInterval: json['update_interval'] != null
-            ? Duration(seconds: json['update_interval'] as int)
-            : const Duration(seconds: 120),
-        authentication: json['authentication'] as Map<String, dynamic>?,
-        fetchMode:
-            $enumDecodeNullable(_$FetchModeEnumMap, json['fetch_mode']) ??
-                FetchMode.polling,
-        errorStrategy: $enumDecodeNullable(
-                _$ErrorStrategyEnumMap, json['error_strategy']) ??
-            ErrorStrategy.fail,
-        snapshot: json['snapshot'] as String?,
-        tlsConfig: json['tls_config'] != null
-            ? TlsConfig.fromJson(json['tls_config'] as Map<String, dynamic>)
-            : null,
-      );
+    url: json['url'] as String? ?? 'http://localhost:8080',
+    environment: json['environment'] as String? ?? 'default',
+    namespace: json['namespace'] as String? ?? 'default',
+    reference: json['reference'] as String?,
+    requestTimeout: json['request_timeout'] != null
+        ? Duration(seconds: json['request_timeout'] as int)
+        : null,
+    updateInterval: json['update_interval'] != null
+        ? Duration(seconds: json['update_interval'] as int)
+        : const Duration(seconds: 120),
+    authentication: json['authentication'] as Map<String, dynamic>?,
+    fetchMode:
+        $enumDecodeNullable(_$FetchModeEnumMap, json['fetch_mode']) ??
+        FetchMode.polling,
+    errorStrategy:
+        $enumDecodeNullable(_$ErrorStrategyEnumMap, json['error_strategy']) ??
+        ErrorStrategy.fail,
+    snapshot: json['snapshot'] as String?,
+    tlsConfig: json['tls_config'] != null
+        ? TlsConfig.fromJson(json['tls_config'] as Map<String, dynamic>)
+        : null,
+  );
   Map<String, dynamic> toJson() => {
-        'url': url,
-        'environment': environment,
-        'namespace': namespace,
-        'reference': reference,
-        'request_timeout': requestTimeout?.inSeconds,
-        'update_interval': updateInterval?.inSeconds,
-        'authentication': authentication,
-        'fetch_mode': fetchMode != null ? _$FetchModeEnumMap[fetchMode] : null,
-        'error_strategy': errorStrategy != null
-            ? _$ErrorStrategyEnumMap[errorStrategy]
-            : null,
-        'snapshot': snapshot,
-        'tls_config': tlsConfig?.toJson(),
-      };
+    'url': url,
+    'environment': environment,
+    'namespace': namespace,
+    'reference': reference,
+    'request_timeout': requestTimeout?.inSeconds,
+    'update_interval': updateInterval?.inSeconds,
+    'authentication': authentication,
+    'fetch_mode': fetchMode != null ? _$FetchModeEnumMap[fetchMode] : null,
+    'error_strategy': errorStrategy != null
+        ? _$ErrorStrategyEnumMap[errorStrategy]
+        : null,
+    'snapshot': snapshot,
+    'tls_config': tlsConfig?.toJson(),
+  };
 
   static Options withClientToken(
     String token, {
@@ -268,9 +272,7 @@ class Options {
       reference: reference,
       requestTimeout: requestTimeout,
       updateInterval: updateInterval,
-      authentication: {
-        'client_token': token,
-      },
+      authentication: {'client_token': token},
       fetchMode: fetchMode,
       errorStrategy: errorStrategy,
       tlsConfig: tlsConfig,
@@ -298,9 +300,7 @@ class Options {
       reference: reference,
       requestTimeout: requestTimeout,
       updateInterval: updateInterval,
-      authentication: {
-        'jwt_token': token,
-      },
+      authentication: {'jwt_token': token},
       fetchMode: fetchMode,
       errorStrategy: errorStrategy,
       tlsConfig: tlsConfig,
@@ -321,11 +321,7 @@ class Flag {
   /// The type of the flag.
   final String type;
 
-  Flag({
-    required this.key,
-    required this.enabled,
-    required this.type,
-  });
+  Flag({required this.key, required this.enabled, required this.type});
 
   factory Flag.fromJson(Map<String, dynamic> json) => _$FlagFromJson(json);
   Map<String, dynamic> toJson() => _$FlagToJson(this);
@@ -373,16 +369,15 @@ class Result<T> {
   /// The error message, if any.
   final String? errorMessage;
 
-  Result({
-    required this.status,
-    this.result,
-    this.errorMessage,
-  });
+  Result({required this.status, this.result, this.errorMessage});
 
   factory Result.fromJson(
-          Map<String, dynamic> json, T Function(Object?) fromJsonT) =>
-      _$ResultFromJson(
-          json, (object) => fromJsonT(object as Map<String, dynamic>));
+    Map<String, dynamic> json,
+    T Function(Object?) fromJsonT,
+  ) => _$ResultFromJson(
+    json,
+    (object) => fromJsonT(object as Map<String, dynamic>),
+  );
 }
 
 /// Response for a variant flag evaluation.
@@ -529,9 +524,11 @@ class BatchEvaluationResponse {
 
   factory BatchEvaluationResponse.fromJson(Map<String, dynamic> json) {
     return BatchEvaluationResponse(
-      responses: (json['responses'] as List?)
+      responses:
+          (json['responses'] as List?)
               ?.map(
-                  (e) => EvaluationResponse.fromJson(e as Map<String, dynamic>))
+                (e) => EvaluationResponse.fromJson(e as Map<String, dynamic>),
+              )
               .toList() ??
           [],
       requestDurationMillis: json['request_duration_millis'] as double? ?? 0.0,
@@ -539,9 +536,9 @@ class BatchEvaluationResponse {
   }
 
   Map<String, dynamic> toJson() => {
-        'responses': responses.map((e) => e.toJson()).toList(),
-        'request_duration_millis': requestDurationMillis,
-      };
+    'responses': responses.map((e) => e.toJson()).toList(),
+    'request_duration_millis': requestDurationMillis,
+  };
 }
 
 /// Response for listing flags.

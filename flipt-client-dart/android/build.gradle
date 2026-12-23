@@ -8,12 +8,6 @@ android {
         minSdkVersion 21
         targetSdkVersion 33
     }
-
-    sourceSets {
-        main {
-            jniLibs.srcDirs = ['src/main/jniLibs']
-        }
-    }
 }
 
 repositories {
