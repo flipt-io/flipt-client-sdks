@@ -6,7 +6,7 @@ import (
 	"os"
 	"os/exec"
 
-	"dagger.io/dagger"
+	"dagger.io/dagger/core"
 	"go.flipt.io/flipt/client-sdks/package/ffi/platform"
 )
 
@@ -22,13 +22,13 @@ func (s *DartSDK) SupportedPlatforms() []platform.Platform {
 	}
 }
 
-func (s *DartSDK) Build(ctx context.Context, client *dagger.Client, container *dagger.Container, hostDirectory *dagger.Directory, tmpDirectory *dagger.Directory, opts BuildOpts) error {
+func (s *DartSDK) Build(ctx context.Context, q *core.Query, container *core.Container, hostDirectory *core.Directory, tmpDirectory *core.Directory, opts BuildOpts) error {
 	// we need to download the FliptEngineFFI.xcframework.tar.gz file from the release and extract it into the tmp directory to support the iOS SDK
 	var (
 		url = fmt.Sprintf("https://github.com/flipt-io/flipt-client-sdks/releases/download/flipt-engine-ffi-%s/%s.%s", opts.EngineTag, "FliptEngineFFI.xcframework", "tar.gz")
 	)
 
-	_, err := client.Container().From("debian:bookworm-slim").
+	_, err := q.Container().From("debian:bookworm-slim").
 		WithExec(args("apt-get update")).
 		WithExec(args("apt-get install -y wget p7zip-full")).
 		WithExec(args("mkdir -p /tmp/dl")).
@@ -106,10 +106,10 @@ func (s *DartSDK) Build(ctx context.Context, client *dagger.Client, container *d
 	include = append(include, dynamicInclude...)
 
 	container = container.From("ghcr.io/cirruslabs/flutter:stable").
-		WithDirectory("/src", hostDirectory.Directory("flipt-client-dart"), dagger.ContainerWithDirectoryOpts{
+		WithDirectory("/src", hostDirectory.Directory("flipt-client-dart"), core.ContainerWithDirectoryOpts{
 			Exclude: []string{".gitignore", ".dart_tool/"},
 		}).
-		WithDirectory("/src", hostDirectory.Directory("staging"), dagger.ContainerWithDirectoryOpts{
+		WithDirectory("/src", hostDirectory.Directory("staging"), core.ContainerWithDirectoryOpts{
 			Include: include,
 		}).
 		WithFile("/src/ffi/flipt_engine.h", hostDirectory.File("flipt-engine-ffi/include/flipt_engine.h")).
@@ -135,7 +135,7 @@ func (s *DartSDK) Build(ctx context.Context, client *dagger.Client, container *d
 		return fmt.Errorf("PUB_TOKEN is not set")
 	}
 
-	pubToken := client.SetSecret("pub-token", os.Getenv("PUB_TOKEN"))
+	pubToken := q.SetSecret("pub-token", os.Getenv("PUB_TOKEN"))
 
 	_, err = container.WithSecretVariable("PUB_TOKEN", pubToken).
 		WithExec(args("dart pub token add https://pub.dev --env-var PUB_TOKEN")).

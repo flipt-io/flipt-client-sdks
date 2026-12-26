@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"dagger.io/dagger"
+	"dagger.io/dagger/core"
 	"go.flipt.io/flipt/client-sdks/package/wasm/sdks"
 	"golang.org/x/sync/errgroup"
 )
@@ -80,7 +81,9 @@ func run() error {
 
 	defer client.Close()
 
-	dir := client.Host().Directory(".", dagger.HostDirectoryOpts{
+	q := core.NewQuery(client)
+
+	dir := q.Host().Directory(".", core.HostDirectoryOpts{
 		Exclude:   []string{".github/", "package/", "test/", ".git/"},
 		Gitignore: false,
 	})
@@ -90,11 +93,11 @@ func run() error {
 	for _, s := range builds {
 		s := s
 		g.Go(take(func() error {
-			container := client.Container(dagger.ContainerOpts{
-				Platform: dagger.Platform("linux/amd64"),
+			container := q.Container(core.ContainerOpts{
+				Platform: core.Platform("linux/amd64"),
 			})
 
-			return s.Build(ctx, client, container, dir, sdks.BuildOpts{
+			return s.Build(ctx, q, container, dir, sdks.BuildOpts{
 				Push: push,
 				Tag:  tag,
 			})

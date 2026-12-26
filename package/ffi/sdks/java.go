@@ -6,14 +6,14 @@ import (
 	"os"
 	"os/exec"
 
-	"dagger.io/dagger"
+	"dagger.io/dagger/core"
 )
 
 type JavaSDK struct {
 	BaseSDK
 }
 
-func (s *JavaSDK) Build(ctx context.Context, client *dagger.Client, container *dagger.Container, hostDirectory *dagger.Directory, tmpDirectory *dagger.Directory, opts BuildOpts) error {
+func (s *JavaSDK) Build(ctx context.Context, q *core.Query, container *core.Container, hostDirectory *core.Directory, tmpDirectory *core.Directory, opts BuildOpts) error {
 	// the directory structure of the tmp directory is as follows:
 	// tmp/linux_x86_64/
 	// tmp/linux_aarch64/
@@ -82,7 +82,7 @@ func (s *JavaSDK) Build(ctx context.Context, client *dagger.Client, container *d
 
 	container = container.From("gradle:8-jdk17").
 		WithDirectory("/src", hostDirectory.Directory("flipt-client-java")).
-		WithDirectory("/src/src/main/resources", hostDirectory.Directory("staging"), dagger.ContainerWithDirectoryOpts{
+		WithDirectory("/src/src/main/resources", hostDirectory.Directory("staging"), core.ContainerWithDirectoryOpts{
 			Include: dynamicInclude,
 		}).
 		WithWorkdir("/src").
@@ -118,10 +118,10 @@ func (s *JavaSDK) Build(ctx context.Context, client *dagger.Client, container *d
 	}
 
 	var (
-		sonatypePortalUsername = client.SetSecret("sonatype-portal-username", os.Getenv("SONATYPE_PORTAL_USERNAME"))
-		sonatypePortalPassword = client.SetSecret("sonatype-portal-password", os.Getenv("SONATYPE_PORTAL_PASSWORD"))
-		pgpPrivateKey          = client.SetSecret("pgp-private-key", os.Getenv("PGP_PRIVATE_KEY"))
-		pgpPassphrase          = client.SetSecret("pgp-passphrase", os.Getenv("PGP_PASSPHRASE"))
+		sonatypePortalUsername = q.SetSecret("sonatype-portal-username", os.Getenv("SONATYPE_PORTAL_USERNAME"))
+		sonatypePortalPassword = q.SetSecret("sonatype-portal-password", os.Getenv("SONATYPE_PORTAL_PASSWORD"))
+		pgpPrivateKey          = q.SetSecret("pgp-private-key", os.Getenv("PGP_PRIVATE_KEY"))
+		pgpPassphrase          = q.SetSecret("pgp-passphrase", os.Getenv("PGP_PASSPHRASE"))
 	)
 
 	_, err = container.WithSecretVariable("SONATYPE_PORTAL_USERNAME", sonatypePortalUsername).

@@ -4,8 +4,8 @@ monorepo_root = true
 experimental = true
 
 [tools]
-go = "1.26"
-dagger = "0.21.9"
+go = "1.27"
+dagger = "1"
 rust = "1.94.0"
 "aqua:rustwasm/wasm-pack" = "latest"
 "aqua:taiki-e/cargo-llvm-cov" = "latest"

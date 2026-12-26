@@ -5,18 +5,18 @@ import (
 	"fmt"
 	"os"
 
-	"dagger.io/dagger"
+	"dagger.io/dagger/core"
 )
 
 type RubySDK struct {
 	BaseSDK
 }
 
-func (s *RubySDK) Build(ctx context.Context, client *dagger.Client, container *dagger.Container, hostDirectory *dagger.Directory, tmpDirectory *dagger.Directory, opts BuildOpts) error {
+func (s *RubySDK) Build(ctx context.Context, q *core.Query, container *core.Container, hostDirectory *core.Directory, tmpDirectory *core.Directory, opts BuildOpts) error {
 	container = container.From("ruby:3.1-bookworm").
 		WithWorkdir("/src").
 		WithDirectory("/src", hostDirectory.Directory("flipt-client-ruby")).
-		WithDirectory("/src/lib/ext", tmpDirectory, dagger.ContainerWithDirectoryOpts{
+		WithDirectory("/src/lib/ext", tmpDirectory, core.ContainerWithDirectoryOpts{
 			Include: dynamicInclude,
 		}).
 		WithFile("/src/lib/ext/flipt_engine.h", hostDirectory.File("flipt-engine-ffi/include/flipt_engine.h")).
@@ -41,7 +41,7 @@ func (s *RubySDK) Build(ctx context.Context, client *dagger.Client, container *d
 		return fmt.Errorf("RUBYGEMS_API_KEY is not set")
 	}
 
-	gemHostAPIKeySecret := client.SetSecret("rubygems-api-key", os.Getenv("RUBYGEMS_API_KEY"))
+	gemHostAPIKeySecret := q.SetSecret("rubygems-api-key", os.Getenv("RUBYGEMS_API_KEY"))
 
 	_, err = container.
 		WithSecretVariable("GEM_HOST_API_KEY", gemHostAPIKeySecret).
