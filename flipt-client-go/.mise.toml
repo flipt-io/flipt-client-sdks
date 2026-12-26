@@ -1,6 +1,6 @@
 [tools]
-go = "1.25"
-golangci-lint = "2.12.2"
+go = "1.27"
+golangci-lint = "2.16.0"
 
 [tasks.lint]
 description = "Run Go lint checks"

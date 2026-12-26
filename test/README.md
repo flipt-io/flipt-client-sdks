@@ -13,7 +13,7 @@ Make sure you have [dagger](https://dagger.io/) installed.
 From the root of this repository you can run:
 
 ```bash
-dagger run go run ./test
+dagger api with-session go run ./test
 ```
 
 This will run integration tests for every language that is supported. You can filter which tests to run in two ways:
@@ -21,13 +21,13 @@ This will run integration tests for every language that is supported. You can fi
 1. By specific languages using the `-sdks` flag which accepts a comma-separated list of values:
 
 ```bash
-dagger run go run ./test -sdks python,ruby
+dagger api with-session go run ./test -sdks python,ruby
 ```
 
 2. By groups using the `-groups` flag which accepts a comma-separated list of values:
 
 ```bash
-dagger run go run ./test -groups ffi,js
+dagger api with-session go run ./test -groups ffi,js
 ```
 
 The available groups are:

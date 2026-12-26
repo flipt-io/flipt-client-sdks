@@ -3,13 +3,13 @@ package sdks
 import (
 	"context"
 
-	"dagger.io/dagger"
+	"dagger.io/dagger/core"
 )
 
 type BrowserSDK struct {
 	BaseSDK
 }
 
-func (s *BrowserSDK) Build(ctx context.Context, client *dagger.Client, container *dagger.Container, hostDirectory *dagger.Directory, opts BuildOpts) error {
-	return buildWasmJS(ctx, client, container, hostDirectory, opts, "web", "flipt-client-browser")
+func (s *BrowserSDK) Build(ctx context.Context, q *core.Query, container *core.Container, hostDirectory *core.Directory, opts BuildOpts) error {
+	return buildWasmJS(ctx, q, container, hostDirectory, opts, "web", "flipt-client-browser")
 }
