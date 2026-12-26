@@ -37,10 +37,10 @@ cargo test --all-features
 cd flipt-client-<lang> && mise run lint
 
 # Integration tests (test-sdks.yml); --progress=plain shows test output
-dagger --progress=plain run go run ./test -groups ffi        # python, ruby, java, dart, csharp
-dagger --progress=plain run go run ./test -groups wasm       # go, harness
-dagger --progress=plain run go run ./test -groups js         # js, react
-dagger --progress=plain run go run ./test -sdks python,ruby
+dagger --progress=plain api with-session go run ./test -groups ffi        # python, ruby, java, dart, csharp
+dagger --progress=plain api with-session go run ./test -groups wasm       # go, harness
+dagger --progress=plain api with-session go run ./test -groups js         # js, react
+dagger --progress=plain api with-session go run ./test -sdks python,ruby
 ```
 
 Kotlin Android and Swift aren't in the Dagger harness. They have their own workflows (`test-android-sdk.yml`, `test-swift-sdk.yml`).

@@ -8,14 +8,14 @@ import (
 	"os"
 	"strings"
 
-	"dagger.io/dagger"
+	"dagger.io/dagger/core"
 )
 
 type GoSDK struct {
 	BaseSDK
 }
 
-func (s *GoSDK) Build(ctx context.Context, client *dagger.Client, container *dagger.Container, hostDirectory *dagger.Directory, opts BuildOpts) error {
+func (s *GoSDK) Build(ctx context.Context, q *core.Query, container *core.Container, hostDirectory *core.Directory, opts BuildOpts) error {
 	const (
 		target   = "wasm32-wasip1"
 		wasmFile = "/src/target/wasm32-wasip1/release/flipt_engine_wasm.wasm"
@@ -24,10 +24,10 @@ func (s *GoSDK) Build(ctx context.Context, client *dagger.Client, container *dag
 	rust := container.From("rust:1.89.0-bookworm").
 		WithWorkdir("/src").
 		WithDirectory("/src/flipt-engine-ffi", hostDirectory.Directory("flipt-engine-ffi")).
-		WithDirectory("/src/flipt-engine-wasm", hostDirectory.Directory("flipt-engine-wasm"), dagger.ContainerWithDirectoryOpts{
+		WithDirectory("/src/flipt-engine-wasm", hostDirectory.Directory("flipt-engine-wasm"), core.ContainerWithDirectoryOpts{
 			Exclude: []string{"pkg/", ".gitignore"},
 		}).
-		WithDirectory("/src/flipt-engine-wasm-js", hostDirectory.Directory("flipt-engine-wasm-js"), dagger.ContainerWithDirectoryOpts{
+		WithDirectory("/src/flipt-engine-wasm-js", hostDirectory.Directory("flipt-engine-wasm-js"), core.ContainerWithDirectoryOpts{
 			Exclude: []string{"pkg/", ".gitignore"},
 		}).
 		WithDirectory("/src/flipt-evaluation", hostDirectory.Directory("flipt-evaluation")).
@@ -43,8 +43,8 @@ func (s *GoSDK) Build(ctx context.Context, client *dagger.Client, container *dag
 	}
 
 	var (
-		secretPAT        = client.SetSecret("gh-token", pat)
-		secretEncodedPAT = client.SetSecret("gh-token-encoded", base64.URLEncoding.EncodeToString([]byte("pat:"+pat)))
+		secretPAT        = q.SetSecret("gh-token", pat)
+		secretEncodedPAT = q.SetSecret("gh-token-encoded", base64.URLEncoding.EncodeToString([]byte("pat:"+pat)))
 	)
 
 	gitUserName := os.Getenv("GIT_USER_NAME")

@@ -5,18 +5,18 @@ import (
 	"fmt"
 	"os"
 
-	"dagger.io/dagger"
+	"dagger.io/dagger/core"
 )
 
 type PythonSDK struct {
 	BaseSDK
 }
 
-func (s *PythonSDK) Build(ctx context.Context, client *dagger.Client, container *dagger.Container, hostDirectory *dagger.Directory, tmpDirectory *dagger.Directory, opts BuildOpts) error {
+func (s *PythonSDK) Build(ctx context.Context, q *core.Query, container *core.Container, hostDirectory *core.Directory, tmpDirectory *core.Directory, opts BuildOpts) error {
 	container = container.From("python:3.11-bookworm").
 		WithExec(args("pip install poetry==1.7.0")).
 		WithDirectory("/src", hostDirectory.Directory("flipt-client-python")).
-		WithDirectory("/src/ext", tmpDirectory, dagger.ContainerWithDirectoryOpts{
+		WithDirectory("/src/ext", tmpDirectory, core.ContainerWithDirectoryOpts{
 			Include: dynamicInclude,
 		}).
 		WithFile("/src/ext/flipt_engine.h", hostDirectory.File("flipt-engine-ffi/include/flipt_engine.h")).
@@ -42,7 +42,7 @@ func (s *PythonSDK) Build(ctx context.Context, client *dagger.Client, container 
 		return fmt.Errorf("PYPI_API_KEY is not set")
 	}
 
-	pypiAPIKeySecret := client.SetSecret("pypi-api-key", os.Getenv("PYPI_API_KEY"))
+	pypiAPIKeySecret := q.SetSecret("pypi-api-key", os.Getenv("PYPI_API_KEY"))
 
 	_, err = container.WithSecretVariable("POETRY_PYPI_TOKEN_PYPI", pypiAPIKeySecret).
 		WithExec(args("poetry publish -v")).

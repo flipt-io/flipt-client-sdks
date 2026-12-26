@@ -15,6 +15,7 @@ import (
 	"sync"
 
 	"dagger.io/dagger"
+	"dagger.io/dagger/core"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -47,13 +48,13 @@ type testConfig struct {
 // testCase represents a single test execution context
 type testCase struct {
 	sdk     string
-	hostDir *dagger.Directory
-	flipt   *dagger.Container
-	engine  *dagger.Container
+	hostDir *core.Directory
+	flipt   *core.Container
+	engine  *core.Container
 	arch    arch
 }
 
-type testFn func(context.Context, *dagger.Container, *testCase) error
+type testFn func(context.Context, *core.Container, *testCase) error
 
 // testResult holds the result of a test execution
 type testResult struct {
@@ -209,14 +210,16 @@ func run() error {
 	}
 	defer client.Close()
 
-	hostDir := client.Host().Directory(".", dagger.HostDirectoryOpts{
+	q := core.NewQuery(client)
+
+	hostDir := q.Host().Directory(".", core.HostDirectoryOpts{
 		Exclude:   []string{".github/", "build/", "tmp/", ".git/"},
 		Gitignore: false,
 	})
 
 	var (
 		g         errgroup.Group
-		container = client.Container()
+		container = q.Container()
 		arch      = archAarch64
 	)
 
@@ -236,7 +239,7 @@ func run() error {
 			g.Go(take(func() error {
 				defer wg.Done()
 
-				flipt, err := setupFliptContainer(client, hostDir, c.useHTTPS)
+				flipt, err := setupFliptContainer(q, hostDir, c.useHTTPS)
 				if err != nil {
 					return err
 				}
@@ -250,14 +253,14 @@ func run() error {
 
 				switch lang {
 				case "js", "react":
-					testCase.engine = getWasmJSBuildContainer(ctx, client, hostDir)
+					testCase.engine = getWasmJSBuildContainer(ctx, q, hostDir)
 				case "go", "harness":
-					testCase.engine = getWasmBuildContainer(ctx, client, hostDir)
+					testCase.engine = getWasmBuildContainer(ctx, q, hostDir)
 				default:
-					testCase.engine = getFFIBuildContainer(ctx, client, hostDir, arch)
+					testCase.engine = getFFIBuildContainer(ctx, q, hostDir, arch)
 				}
 
-				container = createBaseContainer(client, c)
+				container = createBaseContainer(q, c)
 
 				err = t.fn(ctx, container, testCase)
 				resultsChan <- testResult{
@@ -305,13 +308,13 @@ func take(fn func() error) func() error {
 
 // setupFliptContainer creates a Flipt container with the test data mounted
 // If enableHTTPS is true, configures HTTPS with self-signed certificates
-func setupFliptContainer(client *dagger.Client, hostDir *dagger.Directory, enableHTTPS bool) (*dagger.Container, error) {
+func setupFliptContainer(q *core.Query, hostDir *core.Directory, enableHTTPS bool) (*core.Container, error) {
 	port := 8080
 	if enableHTTPS {
 		port = 8443
 	}
 
-	container := client.Container().From("ghcr.io/flipt-io/flipt:v2").
+	container := q.Container().From("ghcr.io/flipt-io/flipt:v2").
 		WithUser("root").
 		WithUser("flipt").
 		WithEnvVariable("FLIPT_LOG_LEVEL", "debug").
@@ -342,8 +345,8 @@ func setupFliptContainer(client *dagger.Client, hostDir *dagger.Directory, enabl
 }
 
 // createBaseContainer creates a base container with common settings
-func createBaseContainer(client *dagger.Client, config containerConfig) *dagger.Container {
-	container := client.Container().From(config.base)
+func createBaseContainer(q *core.Query, config containerConfig) *core.Container {
+	container := q.Container().From(config.base)
 
 	for _, cmd := range config.setup {
 		container = container.WithExec(args(cmd))
@@ -354,8 +357,8 @@ func createBaseContainer(client *dagger.Client, config containerConfig) *dagger.
 
 // getFFIBuildContainer builds the shared object library for the Rust core for the client libraries to run
 // their tests against.
-func getFFIBuildContainer(_ context.Context, client *dagger.Client, hostDirectory *dagger.Directory, arch arch) *dagger.Container {
-	return client.Container().
+func getFFIBuildContainer(_ context.Context, q *core.Query, hostDirectory *core.Directory, arch arch) *core.Container {
+	return q.Container().
 		// Stay on bullseye. musl-gcc links against the host libgcc, so a newer base
 		// pulls in _dl_find_object and the engine then fails to load on alpine and on
 		// glibc older than 2.35. Bullseye LTS has ended and its security Release file
@@ -365,10 +368,10 @@ func getFFIBuildContainer(_ context.Context, client *dagger.Client, hostDirector
 		WithExec(args("apt-get install -y build-essential musl-dev musl-tools")).
 		WithWorkdir("/src").
 		WithDirectory("/src/flipt-engine-ffi", hostDirectory.Directory("flipt-engine-ffi")).
-		WithDirectory("/src/flipt-engine-wasm", hostDirectory.Directory("flipt-engine-wasm"), dagger.ContainerWithDirectoryOpts{
+		WithDirectory("/src/flipt-engine-wasm", hostDirectory.Directory("flipt-engine-wasm"), core.ContainerWithDirectoryOpts{
 			Exclude: []string{"pkg/", ".gitignore"},
 		}).
-		WithDirectory("/src/flipt-engine-wasm-js", hostDirectory.Directory("flipt-engine-wasm-js"), dagger.ContainerWithDirectoryOpts{
+		WithDirectory("/src/flipt-engine-wasm-js", hostDirectory.Directory("flipt-engine-wasm-js"), core.ContainerWithDirectoryOpts{
 			Exclude: []string{"pkg/", ".gitignore"},
 		}).
 		WithDirectory("/src/flipt-evaluation", hostDirectory.Directory("flipt-evaluation")).
@@ -380,16 +383,16 @@ func getFFIBuildContainer(_ context.Context, client *dagger.Client, hostDirector
 
 // getWasmBuildContainer builds the wasm module for the Rust core for the client libraries to run
 // their tests against.
-func getWasmBuildContainer(_ context.Context, client *dagger.Client, hostDirectory *dagger.Directory) *dagger.Container {
+func getWasmBuildContainer(_ context.Context, q *core.Query, hostDirectory *core.Directory) *core.Container {
 	const target = "wasm32-wasip1"
 
-	return client.Container().From("rust:1.89.0-bullseye").
+	return q.Container().From("rust:1.89.0-bullseye").
 		WithWorkdir("/src").
 		WithDirectory("/src/flipt-engine-ffi", hostDirectory.Directory("flipt-engine-ffi")).
-		WithDirectory("/src/flipt-engine-wasm", hostDirectory.Directory("flipt-engine-wasm"), dagger.ContainerWithDirectoryOpts{
+		WithDirectory("/src/flipt-engine-wasm", hostDirectory.Directory("flipt-engine-wasm"), core.ContainerWithDirectoryOpts{
 			Exclude: []string{"pkg/", ".gitignore"},
 		}).
-		WithDirectory("/src/flipt-engine-wasm-js", hostDirectory.Directory("flipt-engine-wasm-js"), dagger.ContainerWithDirectoryOpts{
+		WithDirectory("/src/flipt-engine-wasm-js", hostDirectory.Directory("flipt-engine-wasm-js"), core.ContainerWithDirectoryOpts{
 			Exclude: []string{"pkg/", ".gitignore"},
 		}).
 		WithDirectory("/src/flipt-evaluation", hostDirectory.Directory("flipt-evaluation")).
@@ -402,14 +405,14 @@ func getWasmBuildContainer(_ context.Context, client *dagger.Client, hostDirecto
 
 // getWasmJSBuildContainer builds the wasm module for the Rust core for the client libraries to run
 // their tests against.
-func getWasmJSBuildContainer(_ context.Context, client *dagger.Client, hostDirectory *dagger.Directory) *dagger.Container {
-	container := client.Container().From("rust:1.89.0-bullseye").
+func getWasmJSBuildContainer(_ context.Context, q *core.Query, hostDirectory *core.Directory) *core.Container {
+	container := q.Container().From("rust:1.89.0-bullseye").
 		WithWorkdir("/src").
 		WithDirectory("/src/flipt-engine-ffi", hostDirectory.Directory("flipt-engine-ffi")).
-		WithDirectory("/src/flipt-engine-wasm", hostDirectory.Directory("flipt-engine-wasm"), dagger.ContainerWithDirectoryOpts{
+		WithDirectory("/src/flipt-engine-wasm", hostDirectory.Directory("flipt-engine-wasm"), core.ContainerWithDirectoryOpts{
 			Exclude: []string{"pkg/", ".gitignore"},
 		}).
-		WithDirectory("/src/flipt-engine-wasm-js", hostDirectory.Directory("flipt-engine-wasm-js"), dagger.ContainerWithDirectoryOpts{
+		WithDirectory("/src/flipt-engine-wasm-js", hostDirectory.Directory("flipt-engine-wasm-js"), core.ContainerWithDirectoryOpts{
 			Exclude: []string{"pkg/", ".gitignore"},
 		}).
 		WithDirectory("/src/flipt-evaluation", hostDirectory.Directory("flipt-evaluation")).
@@ -417,7 +420,7 @@ func getWasmJSBuildContainer(_ context.Context, client *dagger.Client, hostDirec
 
 	if wasmPackPath, err := exec.LookPath("wasm-pack"); err == nil {
 		container = container.
-			WithFile("/usr/local/bin/wasm-pack", client.Host().File(wasmPackPath)).
+			WithFile("/usr/local/bin/wasm-pack", q.Host().File(wasmPackPath)).
 			WithExec(args("chmod +x /usr/local/bin/wasm-pack"))
 	} else {
 		container = container.WithExec(args("cargo install wasm-pack --force"))
@@ -429,7 +432,7 @@ func getWasmJSBuildContainer(_ context.Context, client *dagger.Client, hostDirec
 }
 
 // pythonTests runs the python integration test suite against a container running Flipt.
-func pythonTests(ctx context.Context, root *dagger.Container, t *testCase) error {
+func pythonTests(ctx context.Context, root *core.Container, t *testCase) error {
 	_, err := root.
 		WithExec(args("pip install --upgrade pip")).
 		WithExec(args("pip install poetry==1.8.5")).
@@ -449,7 +452,7 @@ func pythonTests(ctx context.Context, root *dagger.Container, t *testCase) error
 }
 
 // goTests runs the golang integration test suite against a container running Flipt.
-func goTests(ctx context.Context, root *dagger.Container, t *testCase) error {
+func goTests(ctx context.Context, root *core.Container, t *testCase) error {
 	_, err := root.
 		WithWorkdir("/src").
 		WithDirectory("/src", t.hostDir.Directory("flipt-client-go")).
@@ -467,7 +470,7 @@ func goTests(ctx context.Context, root *dagger.Container, t *testCase) error {
 }
 
 // harnessTests runs the harness integration test suite against a container running Flipt.
-func harnessTests(ctx context.Context, root *dagger.Container, t *testCase) error {
+func harnessTests(ctx context.Context, root *core.Container, t *testCase) error {
 	_, err := root.
 		WithWorkdir("/src/harness").
 		WithDirectory("/src/harness", t.hostDir.Directory("test/harness")).
@@ -490,7 +493,7 @@ func harnessTests(ctx context.Context, root *dagger.Container, t *testCase) erro
 }
 
 // rubyTests runs the ruby integration test suite against a container running Flipt.
-func rubyTests(ctx context.Context, root *dagger.Container, t *testCase) error {
+func rubyTests(ctx context.Context, root *core.Container, t *testCase) error {
 	_, err := root.
 		WithWorkdir("/src").
 		WithDirectory("/src", t.hostDir.Directory("flipt-client-ruby")).
@@ -508,7 +511,7 @@ func rubyTests(ctx context.Context, root *dagger.Container, t *testCase) error {
 }
 
 // javaTests run the java integration tests suite against a container running Flipt.
-func javaTests(ctx context.Context, root *dagger.Container, t *testCase) error {
+func javaTests(ctx context.Context, root *core.Container, t *testCase) error {
 	mntLibDir := "/src/src/main/resources/linux-x86-64"
 	if t.arch == archAarch64 {
 		mntLibDir = "/src/src/main/resources/linux-aarch64"
@@ -516,7 +519,7 @@ func javaTests(ctx context.Context, root *dagger.Container, t *testCase) error {
 
 	_, err := root.
 		WithWorkdir("/src").
-		WithDirectory("/src", t.hostDir.Directory("flipt-client-java"), dagger.ContainerWithDirectoryOpts{
+		WithDirectory("/src", t.hostDir.Directory("flipt-client-java"), core.ContainerWithDirectoryOpts{
 			Exclude: []string{"./.idea/", ".gradle/", "build/"},
 		}).
 		WithDirectory(mntLibDir, t.engine.Directory(libDir)).
@@ -534,13 +537,13 @@ func javaTests(ctx context.Context, root *dagger.Container, t *testCase) error {
 }
 
 // javascriptTests runs the javascript integration test suite against a container running Flipt.
-func javascriptTests(ctx context.Context, root *dagger.Container, t *testCase) error {
+func javascriptTests(ctx context.Context, root *core.Container, t *testCase) error {
 	_, err := root.
 		WithWorkdir("/src").
-		WithDirectory("/src", t.hostDir.Directory("flipt-client-js"), dagger.ContainerWithDirectoryOpts{
+		WithDirectory("/src", t.hostDir.Directory("flipt-client-js"), core.ContainerWithDirectoryOpts{
 			Exclude: []string{".node_modules/", ".gitignore", "dist/"},
 		}).
-		WithDirectory("/src/src/wasm", t.engine.Directory(wasmJSDir), dagger.ContainerWithDirectoryOpts{
+		WithDirectory("/src/src/wasm", t.engine.Directory(wasmJSDir), core.ContainerWithDirectoryOpts{
 			Exclude: []string{".node_modules/", ".gitignore", "README.md", "LICENSE"},
 		}).
 		WithServiceBinding("flipt", t.flipt.AsService()).
@@ -557,10 +560,10 @@ func javascriptTests(ctx context.Context, root *dagger.Container, t *testCase) e
 
 // reactTests runs the react unit test suite against a mocked Flipt client.
 // this is because the react client simply uses the web client under the hood
-func reactTests(ctx context.Context, root *dagger.Container, t *testCase) error {
+func reactTests(ctx context.Context, root *core.Container, t *testCase) error {
 	_, err := root.
 		WithWorkdir("/src").
-		WithDirectory("/src", t.hostDir.Directory("flipt-client-react"), dagger.ContainerWithDirectoryOpts{
+		WithDirectory("/src", t.hostDir.Directory("flipt-client-react"), core.ContainerWithDirectoryOpts{
 			Exclude: []string{".node_modules/", ".gitignore", "dist/"},
 		}).
 		WithExec(args("npm install")).
@@ -572,10 +575,10 @@ func reactTests(ctx context.Context, root *dagger.Container, t *testCase) error 
 }
 
 // dartTests runs the dart integration test suite against a container running Flipt.
-func dartTests(ctx context.Context, root *dagger.Container, t *testCase) error {
+func dartTests(ctx context.Context, root *core.Container, t *testCase) error {
 	_, err := root.
 		WithWorkdir("/src").
-		WithDirectory("/src", t.hostDir.Directory("flipt-client-dart"), dagger.ContainerWithDirectoryOpts{
+		WithDirectory("/src", t.hostDir.Directory("flipt-client-dart"), core.ContainerWithDirectoryOpts{
 			Exclude: []string{".gitignore", ".dart_tool/"},
 		}).
 		WithDirectory("/src/native/linux_"+string(t.arch), t.engine.Directory(libDir)).
@@ -592,10 +595,10 @@ func dartTests(ctx context.Context, root *dagger.Container, t *testCase) error {
 }
 
 // csharpTests runs the csharp integration test suite against a container running Flipt.
-func csharpTests(ctx context.Context, root *dagger.Container, t *testCase) error {
+func csharpTests(ctx context.Context, root *core.Container, t *testCase) error {
 	_, err := root.
 		WithWorkdir("/src").
-		WithDirectory("/src", t.hostDir.Directory("flipt-client-csharp"), dagger.ContainerWithDirectoryOpts{
+		WithDirectory("/src", t.hostDir.Directory("flipt-client-csharp"), core.ContainerWithDirectoryOpts{
 			Exclude: []string{".gitignore", "obj/", "bin/"},
 		}).
 		WithDirectory("/src/src/FliptClient/ext/ffi/linux_"+string(t.arch), t.engine.Directory(libDir)).
