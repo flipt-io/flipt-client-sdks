@@ -164,10 +164,7 @@ func NewClient(ctx context.Context, opts ...Option) (_ *Client, err error) {
 	}
 
 	// Get initial snapshot URL (always uses polling endpoint)
-	initialURL := fmt.Sprintf(c.cfg.URL+snapshotPath, c.cfg.Namespace)
-	if c.cfg.Reference != "" {
-		initialURL += "?reference=" + c.cfg.Reference
-	}
+	initialURL := c.pollingSnapshotURL()
 
 	// fetch initial state
 	state, err := c.fetch(ctx, initialURL, "")
@@ -1154,19 +1151,23 @@ func isTransientError(err error) bool {
 	return false
 }
 
+func (c *Client) pollingSnapshotURL() string {
+	url := c.cfg.URL + fmt.Sprintf(snapshotPath, neturl.PathEscape(c.cfg.Namespace))
+	if c.cfg.Reference != "" {
+		url += "?reference=" + neturl.QueryEscape(c.cfg.Reference)
+	}
+	return url
+}
+
 // getSnapshotURL returns the URL for fetching snapshots based on the fetch mode
 func (c *Client) getSnapshotURL() string {
 	switch c.cfg.FetchMode {
 	case FetchModeStreaming:
 		// Streaming uses a different endpoint for v2 API
-		return fmt.Sprintf(c.cfg.URL+streamingPath, c.cfg.Environment, c.cfg.Namespace)
+		return c.cfg.URL + fmt.Sprintf(streamingPath, neturl.PathEscape(c.cfg.Environment), neturl.PathEscape(c.cfg.Namespace))
 	case FetchModePolling:
 		// Polling uses the single namespace snapshot endpoint
-		url := fmt.Sprintf(c.cfg.URL+snapshotPath, c.cfg.Namespace)
-		if c.cfg.Reference != "" {
-			url += "?reference=" + c.cfg.Reference
-		}
-		return url
+		return c.pollingSnapshotURL()
 	default:
 		// This should never happen as we validate fetch mode during initialization
 		return ""
