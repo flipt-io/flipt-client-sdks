@@ -502,7 +502,7 @@ impl HTTPFetcher {
         }
     }
 
-    fn build_headers(&self) -> Result<HeaderMap, Error> {
+    fn build_headers(&mut self) -> Result<HeaderMap, Error> {
         let mut headers = HeaderMap::new();
         headers.insert(
             reqwest::header::ACCEPT,
@@ -514,10 +514,11 @@ impl HTTPFetcher {
             reqwest::header::HeaderValue::from_static("1.47.0"),
         );
 
-        if let Some(etag) = &self.etag {
-            match reqwest::header::HeaderValue::from_str(etag) {
+        if let Some(etag) = self.etag.take() {
+            match reqwest::header::HeaderValue::from_str(&etag) {
                 Ok(val) => {
                     headers.insert(reqwest::header::IF_NONE_MATCH, val);
+                    self.etag = Some(etag);
                 }
                 Err(e) => {
                     log::warn!("ignoring invalid ETag header value: {e}");
