@@ -56,20 +56,18 @@ impl Authentication {
     }
 }
 
-impl From<Authentication> for HeaderMap {
-    fn from(value: Authentication) -> Self {
-        let mut header_map = HeaderMap::new();
-        match value.authenticate() {
-            Some(val) => {
-                header_map.insert(
-                    header::AUTHORIZATION,
-                    header::HeaderValue::from_str(&val).unwrap(),
-                );
+impl TryFrom<Authentication> for HeaderMap {
+    type Error = Error;
 
-                header_map
-            }
-            None => header_map,
+    fn try_from(value: Authentication) -> Result<Self, Self::Error> {
+        let mut header_map = HeaderMap::new();
+        if let Some(val) = value.authenticate() {
+            let header_value = header::HeaderValue::from_str(&val).map_err(|e| {
+                Error::Internal(format!("invalid authentication header value: {e}"))
+            })?;
+            header_map.insert(header::AUTHORIZATION, header_value);
         }
+        Ok(header_map)
     }
 }
 
@@ -130,7 +128,7 @@ pub struct HTTPFetcherBuilder {
     base_url: String,
     environment: Option<String>,
     namespace: Option<String>,
-    authentication: HeaderMap,
+    authentication: Authentication,
     reference: Option<String>,
     request_timeout: Duration,
     update_interval: Duration,
@@ -260,7 +258,7 @@ impl HTTPFetcherBuilder {
             base_url: base_url.to_string(),
             environment: None,
             namespace: None,
-            authentication: HeaderMap::new(),
+            authentication: Authentication::None,
             reference: None,
             // Default to an overall request timeout so a stalled response cannot
             // block the refresher forever (#1926). Applies to polling and to the
@@ -283,7 +281,7 @@ impl HTTPFetcherBuilder {
     }
 
     pub fn authentication(mut self, authentication: Authentication) -> Self {
-        self.authentication = HeaderMap::from(authentication);
+        self.authentication = authentication;
         self
     }
 
@@ -351,11 +349,18 @@ impl HTTPFetcherBuilder {
             .build()
             .map_err(|e| Error::Internal(format!("failed to create client: {e}")))?;
 
-        let (auth_sender, auth_receiver) = watch::channel(self.authentication);
+        let environment = self.environment.unwrap_or_else(|| "default".to_string());
+        if !environment.is_empty() {
+            reqwest::header::HeaderValue::from_str(&environment)
+                .map_err(|e| Error::Internal(format!("invalid environment header value: {e}")))?;
+        }
+
+        let auth_headers = HeaderMap::try_from(self.authentication)?;
+        let (auth_sender, auth_receiver) = watch::channel(auth_headers);
 
         Ok(HTTPFetcher {
             base_url: self.base_url,
-            environment: self.environment.unwrap_or("default".to_string()),
+            environment,
             namespace: self.namespace.unwrap_or("default".to_string()),
             http_client: ClientBuilder::new(client)
                 .with(RetryTransientMiddleware::new_with_policy(retry_policy))
@@ -497,7 +502,7 @@ impl HTTPFetcher {
         }
     }
 
-    fn build_headers(&self) -> HeaderMap {
+    fn build_headers(&self) -> Result<HeaderMap, Error> {
         let mut headers = HeaderMap::new();
         headers.insert(
             reqwest::header::ACCEPT,
@@ -510,24 +515,27 @@ impl HTTPFetcher {
         );
 
         if let Some(etag) = &self.etag {
-            headers.insert(
-                reqwest::header::IF_NONE_MATCH,
-                reqwest::header::HeaderValue::from_str(etag).unwrap(),
-            );
+            match reqwest::header::HeaderValue::from_str(etag) {
+                Ok(val) => {
+                    headers.insert(reqwest::header::IF_NONE_MATCH, val);
+                }
+                Err(e) => {
+                    log::warn!("ignoring invalid ETag header value: {e}");
+                }
+            }
         }
 
         if !self.environment.is_empty() {
-            headers.insert(
-                "X-Flipt-Environment",
-                reqwest::header::HeaderValue::from_str(&self.environment).unwrap(),
-            );
+            let env_header = reqwest::header::HeaderValue::from_str(&self.environment)
+                .map_err(|e| Error::Internal(format!("invalid environment header value: {e}")))?;
+            headers.insert("X-Flipt-Environment", env_header);
         }
 
         for (key, value) in self.auth_receiver.borrow().iter() {
             headers.insert(key, value.clone());
         }
 
-        headers
+        Ok(headers)
     }
 
     async fn fetch(&mut self) -> Result<Option<Response>, Error> {
@@ -547,7 +555,8 @@ impl HTTPFetcher {
         };
 
         log::debug!("making HTTP request to: {url}");
-        let mut request = self.http_client.get(&url).headers(self.build_headers());
+        let headers = self.build_headers()?;
+        let mut request = self.http_client.get(&url).headers(headers);
         // Streaming mode has no client-wide timeout (it would cut long-lived
         // streams), so bound this short snapshot request on its own. Otherwise
         // the initial fetch blocks forever against a server that never responds.
@@ -597,11 +606,8 @@ impl HTTPFetcher {
             self.base_url, self.environment, self.namespace
         );
 
-        let send = self
-            .http_client
-            .get(url)
-            .headers(self.build_headers())
-            .send();
+        let headers = self.build_headers()?;
+        let send = self.http_client.get(url).headers(headers).send();
         // send() resolves once response headers arrive, so this bounds only the
         // header wait, never the long-lived body. Unlike the per-attempt timeout
         // in fetch() above, this single timeout covers all retries together.
@@ -1491,7 +1497,8 @@ mod tests {
         mock_no_auth.assert();
 
         // Now update auth via the watch channel
-        let new_auth = HeaderMap::from(Authentication::ClientToken("new-token".to_string()));
+        let new_auth =
+            HeaderMap::try_from(Authentication::ClientToken("new-token".to_string())).unwrap();
         auth_sender.send(new_auth).unwrap();
 
         // Second request should include the new auth header
@@ -1586,6 +1593,63 @@ mod tests {
         assert!(
             elapsed < Duration::from_secs(20),
             "stalled response did not time out promptly: {elapsed:?}"
+        );
+    }
+
+    #[test]
+    fn test_invalid_header_value_authentication_does_not_panic() {
+        let result = HTTPFetcherBuilder::new("http://localhost:8080")
+            .authentication(Authentication::ClientToken("bad\ntoken".to_string()))
+            .build();
+        assert!(
+            result.is_err(),
+            "expected error for token containing newline"
+        );
+    }
+
+    #[tokio::test]
+    async fn test_invalid_header_value_environment_does_not_panic() {
+        let build_result = HTTPFetcherBuilder::new("http://localhost:8080")
+            .environment("bad\nenv")
+            .build();
+        assert!(
+            build_result.is_err(),
+            "expected error for environment containing newline"
+        );
+
+        let mut fetcher = HTTPFetcherBuilder::new("http://127.0.0.1:1")
+            .build()
+            .unwrap();
+        fetcher.environment = "bad\nenv".to_string();
+        let fetch_result = fetcher.fetch().await;
+        assert!(
+            fetch_result.is_err(),
+            "expected error from fetch with invalid environment header"
+        );
+    }
+
+    #[tokio::test]
+    async fn test_invalid_header_value_etag_does_not_panic() {
+        let mut server = Server::new_async().await;
+        let _mock = server
+            .mock("GET", "/internal/v1/evaluation/snapshot/namespace/default")
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(r#"{"namespace":{"key":"default"},"flags":[]}"#)
+            .create_async()
+            .await;
+
+        let mut fetcher = HTTPFetcherBuilder::new(&server.url())
+            .authentication(Authentication::None)
+            .build()
+            .unwrap();
+        fetcher.etag = Some("bad\netag".to_string());
+
+        let result = fetcher.fetch().await;
+        assert!(
+            result.is_ok(),
+            "expected fetch to skip invalid ETag instead of panicking, got: {:?}",
+            result.err()
         );
     }
 }
