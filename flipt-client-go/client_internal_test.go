@@ -112,3 +112,55 @@ func (b *blockingReadCloser) Close() error {
 	})
 	return nil
 }
+
+func TestGetSnapshotURL_PercentInBaseURL(t *testing.T) {
+	t.Run("polling", func(t *testing.T) {
+		client := &Client{
+			cfg: config{
+				URL:       "https://example.com/flipt%20v2",
+				Namespace: "default",
+				Reference: "feat/my branch",
+				FetchMode: FetchModePolling,
+			},
+		}
+
+		require.Equal(
+			t,
+			"https://example.com/flipt%20v2/internal/v1/evaluation/snapshot/namespace/default?reference=feat%2Fmy+branch",
+			client.getSnapshotURL(),
+		)
+	})
+
+	t.Run("streaming", func(t *testing.T) {
+		client := &Client{
+			cfg: config{
+				URL:         "https://example.com/flipt%20v2",
+				Environment: "prod",
+				Namespace:   "default",
+				FetchMode:   FetchModeStreaming,
+			},
+		}
+
+		require.Equal(
+			t,
+			"https://example.com/flipt%20v2/client/v2/environments/prod/namespaces/default/stream",
+			client.getSnapshotURL(),
+		)
+	})
+
+	t.Run("userinfo percent encoding", func(t *testing.T) {
+		client := &Client{
+			cfg: config{
+				URL:       "https://user:p%40ss@example.com",
+				Namespace: "default",
+				FetchMode: FetchModePolling,
+			},
+		}
+
+		require.Equal(
+			t,
+			"https://user:p%40ss@example.com/internal/v1/evaluation/snapshot/namespace/default",
+			client.getSnapshotURL(),
+		)
+	})
+}
