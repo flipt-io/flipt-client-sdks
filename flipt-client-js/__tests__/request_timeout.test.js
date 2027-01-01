@@ -12,7 +12,7 @@ describe.each([
   ['node', (opts) => NodeClient.init(opts)],
   ['browser', (opts) => BrowserClient.init(opts)],
   ['slim', (opts) => SlimClient.init(opts, { wasm: new Uint8Array() })]
-])('%s client request timeout', (_name, initClient) => {
+])('%s client requests', (_name, initClient) => {
   let server;
   let url;
   let respond;
@@ -24,7 +24,7 @@ describe.each([
 
   beforeEach(async () => {
     respond = ok;
-    server = http.createServer((_req, res) => respond(res));
+    server = http.createServer((req, res) => respond(res, req));
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     url = `http://127.0.0.1:${server.address().port}`;
   });
@@ -68,6 +68,35 @@ describe.each([
 
     respond = ok;
     await expect(client.refresh()).resolves.toBeDefined();
+  });
+
+  test('refresh after a 503 requests a full snapshot', async () => {
+    const etag = '"v1"';
+    const sent = [];
+    const snapshot = (res, req) => {
+      const match = req.headers['if-none-match'];
+      sent.push(match);
+      res.setHeader('ETag', etag);
+      if (match === etag) {
+        res.writeHead(304).end();
+      } else {
+        ok(res);
+      }
+    };
+
+    respond = snapshot;
+    client = await init({
+      updateInterval: 0,
+      errorStrategy: ErrorStrategy.Fail
+    });
+    await expect(client.refresh()).resolves.toBe(false);
+
+    respond = (res) => res.writeHead(503).end();
+    await expect(client.refresh()).rejects.toThrow('Failed to fetch data');
+
+    respond = snapshot;
+    await expect(client.refresh()).resolves.toBe(false);
+    expect(sent).toEqual([undefined, etag, undefined]);
   });
 
   test('has no timeout by default', async () => {

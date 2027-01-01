@@ -73,13 +73,11 @@ export class FliptClient extends BaseFliptClient {
 
     if (!fetcher) {
       fetcher = async (opts?: { etag?: string }) => {
-        if (opts && opts.etag) {
-          headers['If-None-Match'] = opts.etag;
-        }
-
         const resp = await fetch(url, {
           method: 'GET',
-          headers,
+          headers: opts?.etag
+            ? { ...headers, 'If-None-Match': opts.etag }
+            : headers,
           signal: requestTimeoutSignal(options.requestTimeout)
         });
 
