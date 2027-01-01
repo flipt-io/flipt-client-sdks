@@ -1109,10 +1109,13 @@ unsafe extern "C" fn _initialize_engine(opts: *const c_char) -> *mut c_void {
             fetcher_builder = fetcher_builder.tls_config(tls_config);
         }
 
-        let fetcher = fetcher_builder.build().unwrap_or_else(|e| {
-            log::warn!("failed to build custom fetcher: {e}");
-            HTTPFetcherBuilder::default().build().unwrap()
-        });
+        let fetcher = match fetcher_builder.build() {
+            Ok(fetcher) => fetcher,
+            Err(e) => {
+                log::error!("failed to build fetcher: {e}");
+                return std::ptr::null_mut();
+            }
+        };
 
         let evaluator = Evaluator::new(&namespace);
 
@@ -1258,7 +1261,10 @@ unsafe extern "C" fn _update_authentication(
         }
     };
 
-    let header_map = HeaderMap::from(auth);
+    let header_map = match HeaderMap::try_from(auth) {
+        Ok(h) => h,
+        Err(e) => return result_to_json_ptr::<(), Error>(Err(e)),
+    };
 
     match &e.auth_sender {
         Some(sender) => match sender.send(header_map) {
@@ -1655,6 +1661,60 @@ mod tests {
 
             _destroy_string(result_ptr as *mut c_char);
             _destroy_engine(engine_ptr);
+        }
+    }
+
+    #[test]
+    fn test_update_authentication_invalid_header_value() {
+        unsafe {
+            let opts = CString::new(
+                r#"{"url":"http://localhost:1","error_strategy":"fallback","update_interval":9999}"#,
+            )
+            .unwrap();
+            let engine_ptr = _initialize_engine(opts.as_ptr());
+            assert!(!engine_ptr.is_null());
+
+            let auth_json = CString::new(r#"{"client_token":"bad\ntoken"}"#).unwrap();
+            let result_ptr = _update_authentication(engine_ptr, auth_json.as_ptr());
+            assert!(!result_ptr.is_null());
+
+            let result_str = CStr::from_ptr(result_ptr).to_str().unwrap();
+            assert!(
+                result_str.contains("failure"),
+                "Expected failure response for invalid header value, got: {}",
+                result_str
+            );
+
+            _destroy_string(result_ptr as *mut c_char);
+            _destroy_engine(engine_ptr);
+        }
+    }
+
+    #[test]
+    fn test_initialize_engine_invalid_auth_header_returns_null() {
+        unsafe {
+            let opts = CString::new(
+                r#"{"url":"http://localhost:1","authentication":{"client_token":"bad\ntoken"}}"#,
+            )
+            .unwrap();
+            let engine_ptr = _initialize_engine(opts.as_ptr());
+            assert!(
+                engine_ptr.is_null(),
+                "expected null engine for invalid authentication header value"
+            );
+        }
+    }
+
+    #[test]
+    fn test_initialize_engine_invalid_environment_header_returns_null() {
+        unsafe {
+            let opts =
+                CString::new(r#"{"url":"http://localhost:1","environment":"bad\nenv"}"#).unwrap();
+            let engine_ptr = _initialize_engine(opts.as_ptr());
+            assert!(
+                engine_ptr.is_null(),
+                "expected null engine for invalid environment header value"
+            );
         }
     }
 
