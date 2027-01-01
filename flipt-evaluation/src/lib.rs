@@ -532,8 +532,16 @@ fn matches_string(evaluation_constraint: &flipt::EvaluationConstraint, v: &str) 
         "neq" => v != value,
         "prefix" => v.trim().starts_with(value),
         "suffix" => v.trim().ends_with(value),
-        "isoneof" => oneof_string(v, value),
-        "isnotoneof" => !oneof_string(v, value),
+        "isoneof" => match &evaluation_constraint.parsed {
+            flipt::ParsedValue::Strings(Some(values)) => values.iter().any(|s| s == v),
+            flipt::ParsedValue::Strings(None) => false,
+            _ => oneof_string(v, value),
+        },
+        "isnotoneof" => !match &evaluation_constraint.parsed {
+            flipt::ParsedValue::Strings(Some(values)) => values.iter().any(|s| s == v),
+            flipt::ParsedValue::Strings(None) => false,
+            _ => oneof_string(v, value),
+        },
         "contains" => v.contains(value),
         "notcontains" => !v.contains(value),
         _ => false,
@@ -578,23 +586,44 @@ fn matches_number(
 
     match operator {
         "isoneof" => {
-            return oneof_number(v_number, &evaluation_constraint.value);
+            return match &evaluation_constraint.parsed {
+                flipt::ParsedValue::Numbers(Some(values)) => Ok(values.contains(&v_number)),
+                flipt::ParsedValue::Numbers(None) => Err(Error::InvalidRequest(format!(
+                    "error parsing numbers {}",
+                    evaluation_constraint.value
+                ))),
+                _ => oneof_number(v_number, &evaluation_constraint.value),
+            };
         }
         "isnotoneof" => {
-            return match oneof_number(v_number, &evaluation_constraint.value) {
-                Ok(v) => Ok(!v),
-                Err(err) => Err(err),
-            }
+            let res = match &evaluation_constraint.parsed {
+                flipt::ParsedValue::Numbers(Some(values)) => Ok(values.contains(&v_number)),
+                flipt::ParsedValue::Numbers(None) => Err(Error::InvalidRequest(format!(
+                    "error parsing numbers {}",
+                    evaluation_constraint.value
+                ))),
+                _ => oneof_number(v_number, &evaluation_constraint.value),
+            };
+            return res.map(|v| !v);
         }
         _ => {}
     }
 
-    let value_number = match evaluation_constraint.value.parse::<f64>() {
-        Ok(v) => v,
-        Err(err) => Err(Error::InvalidRequest(format!(
-            "error parsing number {}: {}",
-            evaluation_constraint.value, err
-        )))?,
+    let value_number = match &evaluation_constraint.parsed {
+        flipt::ParsedValue::Number(Some(v)) => *v,
+        flipt::ParsedValue::Number(None) => {
+            return Err(Error::InvalidRequest(format!(
+                "error parsing number {}",
+                evaluation_constraint.value
+            )));
+        }
+        _ => match evaluation_constraint.value.parse::<f64>() {
+            Ok(v) => v,
+            Err(err) => Err(Error::InvalidRequest(format!(
+                "error parsing number {}: {}",
+                evaluation_constraint.value, err
+            )))?,
+        },
     };
 
     match operator {
@@ -651,7 +680,7 @@ fn matches_boolean(
 
 /// Parses RFC 3339 timestamps and plain `YYYY-MM-DD` dates (interpreted as
 /// midnight UTC), matching the Flipt server's `tryParseDateTime`.
-fn parse_datetime(v: &str) -> Result<i64, chrono::ParseError> {
+pub(crate) fn parse_datetime(v: &str) -> Result<i64, chrono::ParseError> {
     match DateTime::parse_from_rfc3339(v) {
         Ok(t) => Ok(t.timestamp()),
         Err(e) => match NaiveDate::parse_from_str(v, "%Y-%m-%d") {
@@ -688,12 +717,21 @@ fn matches_datetime(
         )))?,
     };
 
-    let value = match parse_datetime(&evaluation_constraint.value) {
-        Ok(t) => t,
-        Err(e) => Err(Error::InvalidRequest(format!(
-            "error parsing time {}: {}",
-            &evaluation_constraint.value, e
-        )))?,
+    let value = match &evaluation_constraint.parsed {
+        flipt::ParsedValue::DateTime(Some(t)) => *t,
+        flipt::ParsedValue::DateTime(None) => {
+            return Err(Error::InvalidRequest(format!(
+                "error parsing time {}",
+                evaluation_constraint.value
+            )));
+        }
+        _ => match parse_datetime(&evaluation_constraint.value) {
+            Ok(t) => t,
+            Err(e) => Err(Error::InvalidRequest(format!(
+                "error parsing time {}: {}",
+                evaluation_constraint.value, e
+            )))?,
+        },
     };
 
     match operator {
@@ -759,6 +797,7 @@ mod tests {
             property: String::from("p"),
             operator: String::from(operator),
             value: String::from(value),
+            ..Default::default()
         }
     }
 
@@ -805,72 +844,84 @@ mod tests {
             property: String::from("number"),
             operator: String::from("eq"),
             value: String::from("number"),
+            ..Default::default()
         }, "number", true),
         string_neq: (&flipt::EvaluationConstraint{
             r#type: flipt::ConstraintComparisonType::String,
             property: String::from("number"),
             operator: String::from("neq"),
             value: String::from("number"),
+            ..Default::default()
         }, "num", true),
         string_prefix: (&flipt::EvaluationConstraint{
             r#type: flipt::ConstraintComparisonType::String,
             property: String::from("number"),
             operator: String::from("prefix"),
             value: String::from("num"),
+            ..Default::default()
         }, "number", true),
         string_suffix: (&flipt::EvaluationConstraint{
             r#type: flipt::ConstraintComparisonType::String,
             property: String::from("number"),
             operator: String::from("suffix"),
             value: String::from("ber"),
+            ..Default::default()
         }, "number", true),
         string_isoneof_exists: (&flipt::EvaluationConstraint{
             r#type: flipt::ConstraintComparisonType::String,
             property: String::from("number"),
             operator: String::from("isoneof"),
             value: String::from(r#"["1", "2"]"#),
+            ..Default::default()
         }, "2", true),
         string_isoneof_absent: (&flipt::EvaluationConstraint{
             r#type: flipt::ConstraintComparisonType::String,
             property: String::from("number"),
             operator: String::from("isoneof"),
             value: String::from(r#"["1", "2"]"#),
+            ..Default::default()
         }, "3", false),
         string_isnotoneof_exists: (&flipt::EvaluationConstraint{
             r#type: flipt::ConstraintComparisonType::String,
             property: String::from("number"),
             operator: String::from("isnotoneof"),
             value: String::from(r#"["1", "2"]"#),
+            ..Default::default()
         }, "2", false),
         string_isnotoneof_absent: (&flipt::EvaluationConstraint{
             r#type: flipt::ConstraintComparisonType::String,
             property: String::from("number"),
             operator: String::from("isnotoneof"),
             value: String::from(r#"["1", "2"]"#),
+            ..Default::default()
         }, "3", true),
         string_contains: (&flipt::EvaluationConstraint{
             r#type: flipt::ConstraintComparisonType::String,
             property: String::from("number"),
             operator: String::from("contains"),
             value: String::from("num"),
+            ..Default::default()
         }, "number", true),
         string_contains_false: (&flipt::EvaluationConstraint{
             r#type: flipt::ConstraintComparisonType::String,
             property: String::from("number"),
             operator: String::from("contains"),
             value: String::from("num"),
+            ..Default::default()
         }, "x", false),
         string_notcontains: (&flipt::EvaluationConstraint{
             r#type: flipt::ConstraintComparisonType::String,
             property: String::from("number"),
             operator: String::from("notcontains"),
             value: String::from("num"),
+            ..Default::default()
         }, "x", true),
         string_notcontains_false: (&flipt::EvaluationConstraint{
             r#type: flipt::ConstraintComparisonType::String,
             property: String::from("number"),
             operator: String::from("notcontains"),
             value: String::from("num"),
+            ..Default::default()
         }, "number", false),
 
     }
@@ -881,60 +932,70 @@ mod tests {
             property: String::from("date"),
             operator: String::from("eq"),
             value: String::from("2006-01-02T15:04:05Z"),
+            ..Default::default()
         }, "2006-01-02T15:04:05Z", true),
         datetime_neq: (&flipt::EvaluationConstraint{
             r#type: flipt::ConstraintComparisonType::DateTime,
             property: String::from("date"),
             operator: String::from("neq"),
             value: String::from("2006-01-02T15:04:05Z"),
+            ..Default::default()
         }, "2006-01-02T15:03:05Z", true),
         datetime_lt: (&flipt::EvaluationConstraint{
             r#type: flipt::ConstraintComparisonType::DateTime,
             property: String::from("date"),
             operator: String::from("lt"),
             value: String::from("2006-01-02T15:04:05Z"),
+            ..Default::default()
         }, "2006-01-02T14:03:05Z", true),
         datetime_gt: (&flipt::EvaluationConstraint{
             r#type: flipt::ConstraintComparisonType::DateTime,
             property: String::from("date"),
             operator: String::from("gt"),
             value: String::from("2006-01-02T15:04:05Z"),
+            ..Default::default()
         }, "2006-01-02T16:03:05Z", true),
         datetime_lte: (&flipt::EvaluationConstraint{
             r#type: flipt::ConstraintComparisonType::DateTime,
             property: String::from("date"),
             operator: String::from("lte"),
             value: String::from("2006-01-02T15:04:05Z"),
+            ..Default::default()
         }, "2006-01-02T15:04:05Z", true),
         datetime_gte: (&flipt::EvaluationConstraint{
             r#type: flipt::ConstraintComparisonType::DateTime,
             property: String::from("date"),
             operator: String::from("gte"),
             value: String::from("2006-01-02T15:04:05Z"),
+            ..Default::default()
         }, "2006-01-02T16:03:05Z", true),
         datetime_date_only_value_eq: (&flipt::EvaluationConstraint{
             r#type: flipt::ConstraintComparisonType::DateTime,
             property: String::from("date"),
             operator: String::from("eq"),
             value: String::from("2006-01-02"),
+            ..Default::default()
         }, "2006-01-02T00:00:00Z", true),
         datetime_date_only_value_gt: (&flipt::EvaluationConstraint{
             r#type: flipt::ConstraintComparisonType::DateTime,
             property: String::from("date"),
             operator: String::from("gt"),
             value: String::from("2006-01-02"),
+            ..Default::default()
         }, "2006-01-02T15:04:05Z", true),
         datetime_date_only_context_lt: (&flipt::EvaluationConstraint{
             r#type: flipt::ConstraintComparisonType::DateTime,
             property: String::from("date"),
             operator: String::from("lt"),
             value: String::from("2006-01-03T00:00:00Z"),
+            ..Default::default()
         }, "2006-01-02", true),
         datetime_date_only_both_eq: (&flipt::EvaluationConstraint{
             r#type: flipt::ConstraintComparisonType::DateTime,
             property: String::from("date"),
             operator: String::from("eq"),
             value: String::from("2006-01-02"),
+            ..Default::default()
         }, "2006-01-02", true),
 
     }
@@ -945,60 +1006,70 @@ mod tests {
             property: String::from("number"),
             operator: String::from("eq"),
             value: String::from("1"),
+            ..Default::default()
         }, "1", true),
         number_neq: (&flipt::EvaluationConstraint{
             r#type: flipt::ConstraintComparisonType::Number,
             property: String::from("number"),
             operator: String::from("neq"),
             value: String::from("1"),
+            ..Default::default()
         }, "0", true),
         number_lt: (&flipt::EvaluationConstraint{
             r#type: flipt::ConstraintComparisonType::Number,
             property: String::from("number"),
             operator: String::from("lt"),
             value: String::from("4"),
+            ..Default::default()
         }, "3", true),
         number_gt: (&flipt::EvaluationConstraint{
             r#type: flipt::ConstraintComparisonType::Number,
             property: String::from("number"),
             operator: String::from("gt"),
             value: String::from("3"),
+            ..Default::default()
         }, "4", true),
         number_lte: (&flipt::EvaluationConstraint{
             r#type: flipt::ConstraintComparisonType::Number,
             property: String::from("date"),
             operator: String::from("lte"),
             value: String::from("3"),
+            ..Default::default()
         }, "3", true),
         number_gte: (&flipt::EvaluationConstraint{
             r#type: flipt::ConstraintComparisonType::Number,
             property: String::from("date"),
             operator: String::from("gte"),
             value: String::from("3"),
+            ..Default::default()
         }, "4", true),
         number_isoneof_exists: (&flipt::EvaluationConstraint{
             r#type: flipt::ConstraintComparisonType::Number,
             property: String::from("number"),
             operator: String::from("isoneof"),
             value: String::from("[1, 2]"),
+            ..Default::default()
         }, "2", true),
         number_isoneof_absent: (&flipt::EvaluationConstraint{
             r#type: flipt::ConstraintComparisonType::Number,
             property: String::from("number"),
             operator: String::from("isoneof"),
             value: String::from("[1, 2]"),
+            ..Default::default()
         }, "3", false),
         number_isnotoneof_exists: (&flipt::EvaluationConstraint{
             r#type: flipt::ConstraintComparisonType::Number,
             property: String::from("number"),
             operator: String::from("isnotoneof"),
             value: String::from("[1, 2]"),
+            ..Default::default()
         }, "2", false),
         number_isnotoneof_absent: (&flipt::EvaluationConstraint{
             r#type: flipt::ConstraintComparisonType::Number,
             property: String::from("number"),
             operator: String::from("isnotoneof"),
             value: String::from("[1, 2]"),
+            ..Default::default()
         }, "3", true),
     }
 
@@ -1010,6 +1081,7 @@ mod tests {
                 property: String::from("fizz"),
                 operator: String::from("true"),
                 value: "".into(),
+                ..Default::default()
             },
             "true",
         )
@@ -1023,6 +1095,7 @@ mod tests {
                 property: String::from("fizz"),
                 operator: String::from("false"),
                 value: "".into(),
+                ..Default::default()
             },
             "false",
         )
@@ -1039,6 +1112,7 @@ mod tests {
                 property: String::from("fizz"),
                 operator: String::from("true"),
                 value: "".into(),
+                ..Default::default()
             },
             "blah",
         );
@@ -1092,6 +1166,7 @@ mod tests {
             property: String::from("number"),
             operator: String::from(operator),
             value: String::from(value),
+            ..Default::default()
         };
 
         assert!(matches_number(&constraint("gt", "1.5"), "2.5").unwrap());
@@ -1110,6 +1185,7 @@ mod tests {
                 property: String::from("number"),
                 operator: String::from("eq"),
                 value: String::from("9"),
+                ..Default::default()
             },
             "notanumber",
         );
@@ -1126,6 +1202,7 @@ mod tests {
                 property: String::from("number"),
                 operator: String::from("eq"),
                 value: String::from("notanumber"),
+                ..Default::default()
             },
             "9",
         );
@@ -1145,6 +1222,7 @@ mod tests {
                 property: String::from("date"),
                 operator: String::from("eq"),
                 value: String::from("blah"),
+                ..Default::default()
             },
             "2006-01-02T15:04:05Z",
         );
@@ -1162,6 +1240,7 @@ mod tests {
                 property: String::from("date"),
                 operator: String::from("eq"),
                 value: String::from("2006-01-02T15:04:05Z"),
+                ..Default::default()
             },
             "blah",
         );
@@ -1199,6 +1278,7 @@ mod tests {
                     property: String::from("entityId"),
                     operator: String::from("eq"),
                     value: String::from("user@flipt.io"),
+                    ..Default::default()
                 }],
             },
         );
@@ -1352,12 +1432,14 @@ mod tests {
                         property: String::from("bar"),
                         operator: String::from("eq"),
                         value: String::from("baz"),
+                        ..Default::default()
                     },
                     flipt::EvaluationConstraint {
                         r#type: flipt::ConstraintComparisonType::String,
                         property: String::from("foo"),
                         operator: String::from("eq"),
                         value: String::from("bar"),
+                        ..Default::default()
                     },
                 ],
             },
@@ -1432,12 +1514,14 @@ mod tests {
                         property: String::from("bar"),
                         operator: String::from("eq"),
                         value: String::from("baz"),
+                        ..Default::default()
                     },
                     flipt::EvaluationConstraint {
                         r#type: flipt::ConstraintComparisonType::String,
                         property: String::from("foo"),
                         operator: String::from("eq"),
                         value: String::from("bar"),
+                        ..Default::default()
                     },
                 ],
             },
@@ -1513,12 +1597,14 @@ mod tests {
                         property: String::from("bar"),
                         operator: String::from("eq"),
                         value: String::from("baz"),
+                        ..Default::default()
                     },
                     flipt::EvaluationConstraint {
                         r#type: flipt::ConstraintComparisonType::String,
                         property: String::from("foo"),
                         operator: String::from("eq"),
                         value: String::from("bar"),
+                        ..Default::default()
                     },
                 ],
             },
@@ -1534,6 +1620,7 @@ mod tests {
                     property: String::from("company"),
                     operator: String::from("eq"),
                     value: String::from("flipt"),
+                    ..Default::default()
                 }],
             },
         );
@@ -1626,12 +1713,14 @@ mod tests {
                         property: String::from("bar"),
                         operator: String::from("eq"),
                         value: String::from("baz"),
+                        ..Default::default()
                     },
                     flipt::EvaluationConstraint {
                         r#type: flipt::ConstraintComparisonType::String,
                         property: String::from("foo"),
                         operator: String::from("eq"),
                         value: String::from("bar"),
+                        ..Default::default()
                     },
                 ],
             },
@@ -1646,6 +1735,7 @@ mod tests {
                     property: String::from("admin"),
                     operator: String::from("true"),
                     value: String::from(""),
+                    ..Default::default()
                 }],
             },
         );
@@ -1792,6 +1882,7 @@ mod tests {
                     property: String::from("bar"),
                     operator: String::from("eq"),
                     value: String::from("baz"),
+                    ..Default::default()
                 }],
             },
         );
@@ -1896,6 +1987,7 @@ mod tests {
                     property: String::from("bar"),
                     operator: String::from("eq"),
                     value: String::from("baz"),
+                    ..Default::default()
                 }],
             },
         );
@@ -2018,6 +2110,7 @@ mod tests {
                     property: String::from("bar"),
                     operator: String::from("eq"),
                     value: String::from("baz"),
+                    ..Default::default()
                 }],
             },
         );
@@ -2127,6 +2220,7 @@ mod tests {
                     property: String::from("bar"),
                     operator: String::from("eq"),
                     value: String::from("baz"),
+                    ..Default::default()
                 }],
             },
         );
@@ -2237,12 +2331,14 @@ mod tests {
                         property: String::from("bar"),
                         operator: String::from("eq"),
                         value: String::from("baz"),
+                        ..Default::default()
                     },
                     flipt::EvaluationConstraint {
                         r#type: flipt::ConstraintComparisonType::String,
                         property: String::from("foo"),
                         operator: String::from("eq"),
                         value: String::from("bar"),
+                        ..Default::default()
                     },
                 ],
             },
@@ -2257,6 +2353,7 @@ mod tests {
                     property: String::from("admin"),
                     operator: String::from("true"),
                     value: String::from(""),
+                    ..Default::default()
                 }],
             },
         );
@@ -2347,12 +2444,14 @@ mod tests {
                         property: String::from("bar"),
                         operator: String::from("eq"),
                         value: String::from("baz"),
+                        ..Default::default()
                     },
                     flipt::EvaluationConstraint {
                         r#type: flipt::ConstraintComparisonType::String,
                         property: String::from("foo"),
                         operator: String::from("eq"),
                         value: String::from("bar"),
+                        ..Default::default()
                     },
                 ],
             },
@@ -2460,12 +2559,14 @@ mod tests {
                         property: String::from("premium_user"),
                         operator: String::from("true"),
                         value: String::from(""),
+                        ..Default::default()
                     },
                     flipt::EvaluationConstraint {
                         r#type: flipt::ConstraintComparisonType::String,
                         property: String::from("foo"),
                         operator: String::from("eq"),
                         value: String::from("bar"),
+                        ..Default::default()
                     },
                 ],
             },
@@ -2671,12 +2772,14 @@ mod tests {
                         property: String::from("bar"),
                         operator: String::from("eq"),
                         value: String::from("baz"),
+                        ..Default::default()
                     },
                     flipt::EvaluationConstraint {
                         r#type: flipt::ConstraintComparisonType::String,
                         property: String::from("foo"),
                         operator: String::from("eq"),
                         value: String::from("bar"),
+                        ..Default::default()
                     },
                 ],
             },
@@ -2751,12 +2854,14 @@ mod tests {
                         property: String::from("bar"),
                         operator: String::from("eq"),
                         value: String::from("baz"),
+                        ..Default::default()
                     },
                     flipt::EvaluationConstraint {
                         r#type: flipt::ConstraintComparisonType::String,
                         property: String::from("foo"),
                         operator: String::from("eq"),
                         value: String::from("bar"),
+                        ..Default::default()
                     },
                 ],
             },
@@ -2832,12 +2937,14 @@ mod tests {
                         property: String::from("bar"),
                         operator: String::from("eq"),
                         value: String::from("baz"),
+                        ..Default::default()
                     },
                     flipt::EvaluationConstraint {
                         r#type: flipt::ConstraintComparisonType::String,
                         property: String::from("foo"),
                         operator: String::from("eq"),
                         value: String::from("bar"),
+                        ..Default::default()
                     },
                 ],
             },
@@ -2852,6 +2959,7 @@ mod tests {
                     property: String::from("company"),
                     operator: String::from("eq"),
                     value: String::from("flipt"),
+                    ..Default::default()
                 }],
             },
         );
@@ -2943,12 +3051,14 @@ mod tests {
                         property: String::from("bar"),
                         operator: String::from("eq"),
                         value: String::from("baz"),
+                        ..Default::default()
                     },
                     flipt::EvaluationConstraint {
                         r#type: flipt::ConstraintComparisonType::String,
                         property: String::from("foo"),
                         operator: String::from("eq"),
                         value: String::from("bar"),
+                        ..Default::default()
                     },
                 ],
             },
@@ -2963,6 +3073,7 @@ mod tests {
                     property: String::from("admin"),
                     operator: String::from("true"),
                     value: String::from(""),
+                    ..Default::default()
                 }],
             },
         );
@@ -3040,12 +3151,14 @@ mod tests {
                         property: String::from("bar"),
                         operator: String::from("eq"),
                         value: String::from("baz"),
+                        ..Default::default()
                     },
                     flipt::EvaluationConstraint {
                         r#type: flipt::ConstraintComparisonType::String,
                         property: String::from("foo"),
                         operator: String::from("eq"),
                         value: String::from("bar"),
+                        ..Default::default()
                     },
                 ],
             },
@@ -3060,6 +3173,7 @@ mod tests {
                     property: String::from("admin"),
                     operator: String::from("true"),
                     value: String::from(""),
+                    ..Default::default()
                 }],
             },
         );
@@ -3141,12 +3255,14 @@ mod tests {
                         property: String::from("bar"),
                         operator: String::from("eq"),
                         value: String::from("baz"),
+                        ..Default::default()
                     },
                     flipt::EvaluationConstraint {
                         r#type: flipt::ConstraintComparisonType::String,
                         property: String::from("foo"),
                         operator: String::from("eq"),
                         value: String::from("bar"),
+                        ..Default::default()
                     },
                 ],
             },
@@ -3253,12 +3369,14 @@ mod tests {
                         property: String::from("premium_user"),
                         operator: String::from("true"),
                         value: String::from(""),
+                        ..Default::default()
                     },
                     flipt::EvaluationConstraint {
                         r#type: flipt::ConstraintComparisonType::String,
                         property: String::from("foo"),
                         operator: String::from("eq"),
                         value: String::from("bar"),
+                        ..Default::default()
                     },
                 ],
             },
@@ -3484,6 +3602,7 @@ mod tests {
                     property: String::from("bar"),
                     operator: String::from("eq"),
                     value: String::from("baz"),
+                    ..Default::default()
                 }],
             },
         );
@@ -3568,6 +3687,7 @@ mod tests {
                     property: String::from("bar"),
                     operator: String::from("eq"),
                     value: String::from("baz"),
+                    ..Default::default()
                 }],
             },
         );
@@ -3676,6 +3796,7 @@ mod tests {
                     property: String::from("some"),
                     operator: String::from("notpresent"),
                     value: String::from(""),
+                    ..Default::default()
                 }],
             },
         );
@@ -3739,6 +3860,7 @@ mod tests {
                     property: String::from("some"),
                     operator: String::from("present"),
                     value: String::from(""),
+                    ..Default::default()
                 }],
             },
         );
@@ -3844,6 +3966,7 @@ mod tests {
                     property: String::from("some"),
                     operator: String::from("present"),
                     value: String::from(""),
+                    ..Default::default()
                 }],
             },
         );
@@ -3931,12 +4054,14 @@ mod tests {
                 property: String::from("fruit"),
                 operator: String::from("true"),
                 value: String::from(""),
+                ..Default::default()
             },
             flipt::EvaluationConstraint {
                 r#type: flipt::ConstraintComparisonType::String,
                 property: String::from("fruit"),
                 operator: String::from("eq"),
                 value: String::from("apple"),
+                ..Default::default()
             },
         ];
         let result = matches_constraints(
@@ -3958,6 +4083,7 @@ mod tests {
             property: String::from("fruit"),
             operator: String::from("xunknownx"),
             value: String::from("apple"),
+            ..Default::default()
         }];
         let result = matches_constraints(
             &eval_context,
@@ -3968,6 +4094,104 @@ mod tests {
         assert!(result.is_ok());
         assert!(!result.unwrap());
     }
+    #[test]
+    fn test_preparsed_constraint_parity() {
+        use flipt::ConstraintComparisonType as T;
+
+        let cases = [
+            // (type, operator, constraint_value, context_value, expected)
+            (T::String, "isoneof", r#"["a","b"]"#, "a", true),
+            (T::String, "isoneof", r#"["a","b"]"#, "c", false),
+            (T::String, "isnotoneof", r#"["a","b"]"#, "a", false),
+            (T::String, "isnotoneof", r#"["a","b"]"#, "c", true),
+            (T::String, "isoneof", "invalid-json", "a", false),
+            (T::String, "isnotoneof", "invalid-json", "a", true),
+            (T::EntityId, "isoneof", r#"["u1","u2"]"#, "u1", true),
+            (T::EntityId, "isnotoneof", "invalid-json", "u1", true),
+            (T::Number, "eq", "42", "42", true),
+            (T::Number, "eq", "42", "43", false),
+            (T::Number, "gt", "10.5", "11", true),
+            (T::Number, "eq", "not-a-number", "42", false),
+            (T::Number, "isoneof", "[1, 2.5, 3]", "2.5", true),
+            (T::Number, "isoneof", "[1, 2.5, 3]", "4", false),
+            (T::Number, "isnotoneof", "[1, 2.5, 3]", "2.5", false),
+            (T::Number, "isnotoneof", "[1, 2.5, 3]", "4", true),
+            (T::Number, "isoneof", "invalid-json", "1", false),
+            (T::Number, "isnotoneof", "invalid-json", "1", false),
+            (
+                T::DateTime,
+                "eq",
+                "2024-01-01",
+                "2024-01-01T00:00:00Z",
+                true,
+            ),
+            (
+                T::DateTime,
+                "gt",
+                "2024-01-01",
+                "2024-01-02T00:00:00Z",
+                true,
+            ),
+            (
+                T::DateTime,
+                "lt",
+                "2024-01-01",
+                "2024-01-02T00:00:00Z",
+                false,
+            ),
+            (
+                T::DateTime,
+                "eq",
+                "not-a-date",
+                "2024-01-01T00:00:00Z",
+                false,
+            ),
+        ];
+
+        for (ctype, operator, value, ctx_val, expected) in cases {
+            let preparsed = flipt::EvaluationConstraint::new(
+                ctype.clone(),
+                "prop".to_string(),
+                operator.to_string(),
+                value.to_string(),
+            );
+            let unparsed = flipt::EvaluationConstraint {
+                r#type: ctype.clone(),
+                property: "prop".to_string(),
+                operator: operator.to_string(),
+                value: value.to_string(),
+                parsed: flipt::ParsedValue::None,
+            };
+
+            let eval_context = HashMap::from([("prop".to_string(), ctx_val.to_string())]);
+            let entity_id = if ctype == T::EntityId { ctx_val } else { "" };
+
+            let got_preparsed = matches_constraints(
+                &eval_context,
+                &vec![preparsed],
+                &flipt::SegmentMatchType::All,
+                entity_id,
+            )
+            .unwrap();
+            let got_unparsed = matches_constraints(
+                &eval_context,
+                &vec![unparsed],
+                &flipt::SegmentMatchType::All,
+                entity_id,
+            )
+            .unwrap();
+
+            assert_eq!(
+                got_preparsed, expected,
+                "preparsed mismatch for ({ctype:?}, {operator}, {value}, {ctx_val})"
+            );
+            assert_eq!(
+                got_preparsed, got_unparsed,
+                "parity mismatch for ({ctype:?}, {operator}, {value}, {ctx_val})"
+            );
+        }
+    }
+
     #[test]
     fn crc32_hash_parts_matches_concat() {
         for (a, b) in [("flag", "entity"), ("", ""), ("é", "日本"), ("ab", "c")] {

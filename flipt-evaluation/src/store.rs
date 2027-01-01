@@ -176,12 +176,12 @@ mod tests {
             flipt::EvaluationSegment {
                 segment_key: "segment1".into(),
                 match_type: flipt::SegmentMatchType::Any,
-                constraints: vec![flipt::EvaluationConstraint {
-                    r#type: flipt::ConstraintComparisonType::String,
-                    property: "fizz".into(),
-                    operator: "eq".into(),
-                    value: "buzz".into(),
-                }],
+                constraints: vec![flipt::EvaluationConstraint::new(
+                    flipt::ConstraintComparisonType::String,
+                    "fizz".into(),
+                    "eq".into(),
+                    "buzz".into(),
+                )],
             }
         );
 
@@ -219,12 +219,12 @@ mod tests {
             flipt::EvaluationSegment {
                 segment_key: "segment1".into(),
                 match_type: flipt::SegmentMatchType::Any,
-                constraints: vec![flipt::EvaluationConstraint {
-                    r#type: flipt::ConstraintComparisonType::String,
-                    property: "fizz".into(),
-                    operator: "eq".into(),
-                    value: "buzz".into(),
-                }],
+                constraints: vec![flipt::EvaluationConstraint::new(
+                    flipt::ConstraintComparisonType::String,
+                    "fizz".into(),
+                    "eq".into(),
+                    "buzz".into(),
+                )],
             }
         );
 

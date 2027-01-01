@@ -77,12 +77,66 @@ pub struct EvaluationSegment {
     pub constraints: Vec<EvaluationConstraint>,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum ParsedValue {
+    #[default]
+    None,
+    Number(Option<f64>),
+    Numbers(Option<Vec<f64>>),
+    Strings(Option<Vec<String>>),
+    DateTime(Option<i64>),
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 pub struct EvaluationConstraint {
     pub r#type: ConstraintComparisonType,
     pub property: String,
     pub operator: String,
     pub value: String,
+    #[serde(skip)]
+    pub parsed: ParsedValue,
+}
+
+impl EvaluationConstraint {
+    pub fn new(
+        r#type: ConstraintComparisonType,
+        property: String,
+        operator: String,
+        value: String,
+    ) -> Self {
+        let parsed = match r#type {
+            ConstraintComparisonType::String | ConstraintComparisonType::EntityId => {
+                match operator.as_str() {
+                    "isoneof" | "isnotoneof" => {
+                        ParsedValue::Strings(serde_json::from_str::<Vec<String>>(&value).ok())
+                    }
+                    _ => ParsedValue::None,
+                }
+            }
+            ConstraintComparisonType::Number => match operator.as_str() {
+                "present" | "notpresent" => ParsedValue::None,
+                "isoneof" | "isnotoneof" => {
+                    ParsedValue::Numbers(serde_json::from_str::<Vec<f64>>(&value).ok())
+                }
+                _ => ParsedValue::Number(value.parse::<f64>().ok()),
+            },
+            ConstraintComparisonType::DateTime => match operator.as_str() {
+                "present" | "notpresent" => ParsedValue::None,
+                _ => ParsedValue::DateTime(crate::parse_datetime(&value).ok()),
+            },
+            ConstraintComparisonType::Boolean | ConstraintComparisonType::Unknown => {
+                ParsedValue::None
+            }
+        };
+
+        Self {
+            r#type,
+            property,
+            operator,
+            value,
+            parsed,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]

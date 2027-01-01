@@ -80,12 +80,12 @@ impl Snapshot {
                     for rule_segment in rule_segments {
                         let mut eval_constraints: Vec<flipt::EvaluationConstraint> = Vec::new();
                         for constraint in rule_segment.constraints {
-                            eval_constraints.push(flipt::EvaluationConstraint {
-                                r#type: constraint.r#type,
-                                property: constraint.property,
-                                operator: constraint.operator,
-                                value: constraint.value,
-                            });
+                            eval_constraints.push(flipt::EvaluationConstraint::new(
+                                constraint.r#type,
+                                constraint.property,
+                                constraint.operator,
+                                constraint.value,
+                            ));
                         }
 
                         eval_rule.segments.insert(
@@ -149,12 +149,12 @@ impl Snapshot {
                     for segment in segment_rule.segments {
                         let mut constraints: Vec<flipt::EvaluationConstraint> = Vec::new();
                         for constraint in segment.constraints {
-                            constraints.push(flipt::EvaluationConstraint {
-                                r#type: constraint.r#type,
-                                property: constraint.property,
-                                value: constraint.value,
-                                operator: constraint.operator,
-                            });
+                            constraints.push(flipt::EvaluationConstraint::new(
+                                constraint.r#type,
+                                constraint.property,
+                                constraint.operator,
+                                constraint.value,
+                            ));
                         }
 
                         evaluation_rollout_segments.insert(
@@ -193,5 +193,111 @@ impl Snapshot {
                 eval_distributions: eval_dists,
             },
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_snapshot_build_preparses_constraints() {
+        let doc = source::Document {
+            namespace: source::Namespace {
+                key: "default".to_string(),
+                name: None,
+            },
+            flags: vec![source::Flag {
+                key: "flag1".to_string(),
+                name: "flag1".to_string(),
+                enabled: true,
+                r#type: Some(flipt::FlagType::Variant),
+                description: None,
+                default_variant: None,
+                rules: Some(vec![source::Rule {
+                    segments: Some(vec![source::Segment {
+                        key: "seg1".to_string(),
+                        match_type: flipt::SegmentMatchType::All,
+                        constraints: vec![
+                            source::SegmentConstraint {
+                                r#type: flipt::ConstraintComparisonType::Number,
+                                property: "age".to_string(),
+                                operator: "eq".to_string(),
+                                value: "42".to_string(),
+                            },
+                            source::SegmentConstraint {
+                                r#type: flipt::ConstraintComparisonType::Number,
+                                property: "age".to_string(),
+                                operator: "eq".to_string(),
+                                value: "not-a-number".to_string(),
+                            },
+                            source::SegmentConstraint {
+                                r#type: flipt::ConstraintComparisonType::Number,
+                                property: "tier".to_string(),
+                                operator: "isoneof".to_string(),
+                                value: "[1, 2]".to_string(),
+                            },
+                            source::SegmentConstraint {
+                                r#type: flipt::ConstraintComparisonType::Number,
+                                property: "tier".to_string(),
+                                operator: "isoneof".to_string(),
+                                value: "bad-json".to_string(),
+                            },
+                            source::SegmentConstraint {
+                                r#type: flipt::ConstraintComparisonType::String,
+                                property: "env".to_string(),
+                                operator: "isoneof".to_string(),
+                                value: r#"["a","b"]"#.to_string(),
+                            },
+                            source::SegmentConstraint {
+                                r#type: flipt::ConstraintComparisonType::String,
+                                property: "env".to_string(),
+                                operator: "isnotoneof".to_string(),
+                                value: "bad-json".to_string(),
+                            },
+                            source::SegmentConstraint {
+                                r#type: flipt::ConstraintComparisonType::DateTime,
+                                property: "created".to_string(),
+                                operator: "gt".to_string(),
+                                value: "2024-01-01".to_string(),
+                            },
+                            source::SegmentConstraint {
+                                r#type: flipt::ConstraintComparisonType::DateTime,
+                                property: "created".to_string(),
+                                operator: "gt".to_string(),
+                                value: "not-a-date".to_string(),
+                            },
+                        ],
+                    }]),
+                    segment_operator: flipt::SegmentOperator::Or,
+                    distributions: vec![],
+                }]),
+                rollouts: None,
+            }],
+        };
+
+        let snapshot = Snapshot::build(doc);
+        let constraints = &snapshot.namespace.eval_rules["flag1"][0].segments["seg1"].constraints;
+
+        assert_eq!(
+            constraints[0].parsed,
+            flipt::ParsedValue::Number(Some(42.0))
+        );
+        assert_eq!(constraints[1].parsed, flipt::ParsedValue::Number(None));
+        assert_eq!(
+            constraints[2].parsed,
+            flipt::ParsedValue::Numbers(Some(vec![1.0, 2.0]))
+        );
+        assert_eq!(constraints[3].parsed, flipt::ParsedValue::Numbers(None));
+        assert_eq!(
+            constraints[4].parsed,
+            flipt::ParsedValue::Strings(Some(vec!["a".to_string(), "b".to_string()]))
+        );
+        assert_eq!(constraints[5].parsed, flipt::ParsedValue::Strings(None));
+        assert_eq!(
+            constraints[6].parsed,
+            flipt::ParsedValue::DateTime(Some(1704067200))
+        );
+        assert_eq!(constraints[7].parsed, flipt::ParsedValue::DateTime(None));
     }
 }
