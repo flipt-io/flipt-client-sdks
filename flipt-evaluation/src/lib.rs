@@ -1,5 +1,7 @@
 use chrono::{DateTime, NaiveDate, Utc};
+use semver::Version;
 use serde::{Deserialize, Serialize};
+use std::cmp::Ordering;
 use std::collections::HashMap;
 use web_time::Instant;
 
@@ -474,6 +476,9 @@ fn matches_constraints(
                 matches_datetime(constraint, &value).unwrap_or(false)
             }
             flipt::ConstraintComparisonType::EntityId => matches_string(constraint, entity_id),
+            flipt::ConstraintComparisonType::Semver => {
+                matches_semver(constraint, &value).unwrap_or(false)
+            }
             _ => {
                 return Ok(false);
             }
@@ -707,6 +712,76 @@ fn matches_datetime(
     }
 }
 
+fn parse_semver(v: &str) -> Result<Version, semver::Error> {
+    Version::parse(v.trim())
+}
+
+fn oneof_semver(v: &Version, values: &str) -> Result<bool, Error> {
+    let list: Vec<String> = serde_json::from_str(values)
+        .map_err(|err| Error::InvalidRequest(format!("error parsing semvers {values}: {err}")))?;
+
+    for val in list {
+        let target = parse_semver(&val)
+            .map_err(|err| Error::InvalidRequest(format!("error parsing semver {val}: {err}")))?;
+        if v.cmp_precedence(&target) == Ordering::Equal {
+            return Ok(true);
+        }
+    }
+
+    Ok(false)
+}
+
+fn matches_semver(
+    evaluation_constraint: &flipt::EvaluationConstraint,
+    v: &str,
+) -> Result<bool, Error> {
+    let operator = evaluation_constraint.operator.as_str();
+
+    match operator {
+        "notpresent" => {
+            return Ok(v.trim().is_empty());
+        }
+        "present" => {
+            return Ok(!v.trim().is_empty());
+        }
+        _ => {}
+    }
+
+    if v.is_empty() {
+        return Ok(false);
+    }
+
+    let v_semver = parse_semver(v)
+        .map_err(|err| Error::InvalidRequest(format!("error parsing semver {v}: {err}")))?;
+
+    match operator {
+        "isoneof" => {
+            return oneof_semver(&v_semver, &evaluation_constraint.value);
+        }
+        "isnotoneof" => {
+            return oneof_semver(&v_semver, &evaluation_constraint.value).map(|matched| !matched);
+        }
+        _ => {}
+    }
+
+    let value_semver = parse_semver(&evaluation_constraint.value).map_err(|err| {
+        Error::InvalidRequest(format!(
+            "error parsing semver {}: {}",
+            evaluation_constraint.value, err
+        ))
+    })?;
+
+    match operator {
+        "eq" => Ok(v_semver.cmp_precedence(&value_semver) == Ordering::Equal),
+        "neq" => Ok(v_semver.cmp_precedence(&value_semver) != Ordering::Equal),
+        "lt" => Ok(v_semver.cmp_precedence(&value_semver) == Ordering::Less),
+        "lte" => Ok(v_semver.cmp_precedence(&value_semver) != Ordering::Greater),
+        "gt" => Ok(v_semver.cmp_precedence(&value_semver) == Ordering::Greater),
+        "gte" => Ok(v_semver.cmp_precedence(&value_semver) != Ordering::Less),
+        _ => Ok(false),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -797,6 +872,118 @@ mod tests {
         );
         assert!(matches_datetime(&np, " ").unwrap());
         assert!(!matches_datetime(&p, " ").unwrap());
+
+        let (np, p) = (
+            constraint(T::Semver, "notpresent", ""),
+            constraint(T::Semver, "present", ""),
+        );
+        assert!(matches_semver(&np, " ").unwrap());
+        assert!(!matches_semver(&p, " ").unwrap());
+    }
+
+    macro_rules! matches_semver_tests {
+        ($($name:ident: $value:expr,)*) => {
+        $(
+            #[test]
+            fn $name() {
+                let (first, second, expected) = $value;
+                assert_eq!(expected, matches_semver(first, second).unwrap());
+            }
+        )*
+        }
+    }
+
+    matches_semver_tests! {
+        semver_present: (&constraint(flipt::ConstraintComparisonType::Semver, "present", ""), "1.0.0", true),
+        semver_present_empty: (&constraint(flipt::ConstraintComparisonType::Semver, "present", ""), "", false),
+        semver_notpresent_empty: (&constraint(flipt::ConstraintComparisonType::Semver, "notpresent", ""), "", true),
+        semver_notpresent_value: (&constraint(flipt::ConstraintComparisonType::Semver, "notpresent", ""), "1.0.0", false),
+        semver_empty_context_value: (&constraint(flipt::ConstraintComparisonType::Semver, "eq", "1.0.0"), "", false),
+        semver_unknown_operator: (&constraint(flipt::ConstraintComparisonType::Semver, "unknown", "1.0.0"), "1.0.0", false),
+        semver_eq_exact: (&constraint(flipt::ConstraintComparisonType::Semver, "eq", "1.2.3"), "1.2.3", true),
+        semver_eq_build_metadata_ignored: (&constraint(flipt::ConstraintComparisonType::Semver, "eq", "1.2.3+build1"), "1.2.3+build2", true),
+        semver_eq_false: (&constraint(flipt::ConstraintComparisonType::Semver, "eq", "1.2.3"), "1.2.4", false),
+        semver_neq: (&constraint(flipt::ConstraintComparisonType::Semver, "neq", "1.2.3"), "1.2.4", true),
+        semver_neq_false: (&constraint(flipt::ConstraintComparisonType::Semver, "neq", "1.2.3"), "1.2.3", false),
+        semver_lt_patch: (&constraint(flipt::ConstraintComparisonType::Semver, "lt", "1.2.3"), "1.2.2", true),
+        semver_lt_minor: (&constraint(flipt::ConstraintComparisonType::Semver, "lt", "1.3.0"), "1.2.9", true),
+        semver_lt_major: (&constraint(flipt::ConstraintComparisonType::Semver, "lt", "2.0.0"), "1.9.9", true),
+        semver_lt_prerelease_to_release: (&constraint(flipt::ConstraintComparisonType::Semver, "lt", "1.0.0"), "1.0.0-alpha", true),
+        semver_lt_prerelease_alpha_to_beta: (&constraint(flipt::ConstraintComparisonType::Semver, "lt", "1.0.0-beta"), "1.0.0-alpha", true),
+        semver_lt_prerelease_numeric: (&constraint(flipt::ConstraintComparisonType::Semver, "lt", "1.0.0-alpha.2"), "1.0.0-alpha.1", true),
+        semver_lt_equal_false: (&constraint(flipt::ConstraintComparisonType::Semver, "lt", "1.2.3"), "1.2.3", false),
+        semver_lte_less: (&constraint(flipt::ConstraintComparisonType::Semver, "lte", "1.2.3"), "1.2.2", true),
+        semver_lte_equal: (&constraint(flipt::ConstraintComparisonType::Semver, "lte", "1.2.3"), "1.2.3", true),
+        semver_lte_greater_false: (&constraint(flipt::ConstraintComparisonType::Semver, "lte", "1.2.3"), "1.2.4", false),
+        semver_gt_patch: (&constraint(flipt::ConstraintComparisonType::Semver, "gt", "1.2.3"), "1.2.4", true),
+        semver_gt_release_over_prerelease: (&constraint(flipt::ConstraintComparisonType::Semver, "gt", "1.0.0-rc.1"), "1.0.0", true),
+        semver_gt_equal_false: (&constraint(flipt::ConstraintComparisonType::Semver, "gt", "1.2.3"), "1.2.3", false),
+        semver_gte_greater: (&constraint(flipt::ConstraintComparisonType::Semver, "gte", "1.2.3"), "1.2.4", true),
+        semver_gte_equal: (&constraint(flipt::ConstraintComparisonType::Semver, "gte", "1.2.3"), "1.2.3", true),
+        semver_gte_less_false: (&constraint(flipt::ConstraintComparisonType::Semver, "gte", "1.2.3"), "1.2.2", false),
+        semver_isoneof_match: (&constraint(flipt::ConstraintComparisonType::Semver, "isoneof", r#"["1.0.0", "1.2.3", "2.0.0"]"#), "1.2.3+build1", true),
+        semver_isoneof_absent: (&constraint(flipt::ConstraintComparisonType::Semver, "isoneof", r#"["1.0.0", "2.0.0"]"#), "1.2.3", false),
+        semver_isnotoneof_match: (&constraint(flipt::ConstraintComparisonType::Semver, "isnotoneof", r#"["1.0.0", "2.0.0"]"#), "1.2.3", true),
+        semver_isnotoneof_absent: (&constraint(flipt::ConstraintComparisonType::Semver, "isnotoneof", r#"["1.0.0", "1.2.3"]"#), "1.2.3", false),
+    }
+
+    #[test]
+    fn test_matches_semver_failure() {
+        use flipt::ConstraintComparisonType as T;
+
+        assert!(matches_semver(&constraint(T::Semver, "eq", "invalid-semver"), "1.0.0").is_err());
+        assert!(matches_semver(&constraint(T::Semver, "eq", "1.0.0"), "invalid-semver").is_err());
+
+        // strict SemVer 2.0.0: no "v" prefix, partial versions or leading zeros
+        for v in ["v1.2.3", "1.2", "1", "01.2.3"] {
+            assert!(matches_semver(&constraint(T::Semver, "eq", "1.2.3"), v).is_err());
+            assert!(matches_semver(&constraint(T::Semver, "eq", v), "1.2.3").is_err());
+        }
+        assert!(matches_semver(
+            &constraint(T::Semver, "isoneof", r#"["invalid json"#),
+            "1.2.3"
+        )
+        .is_err());
+        assert!(matches_semver(
+            &constraint(T::Semver, "isoneof", r#"["1.0.0", "not-a-semver"]"#),
+            "1.2.3"
+        )
+        .is_err());
+        assert!(matches_semver(
+            &constraint(T::Semver, "isnotoneof", r#"["not-a-semver"]"#),
+            "1.2.3"
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn test_matches_constraints_semver() {
+        let mut context = HashMap::new();
+        context.insert("version".to_string(), "1.2.3".to_string());
+
+        let constraints = vec![flipt::EvaluationConstraint {
+            r#type: flipt::ConstraintComparisonType::Semver,
+            property: "version".to_string(),
+            operator: "gte".to_string(),
+            value: "1.2.0".to_string(),
+        }];
+
+        assert!(matches_constraints(
+            &context,
+            &constraints,
+            &flipt::SegmentMatchType::All,
+            "entity-1",
+        )
+        .unwrap());
+
+        context.insert("version".to_string(), "1.1.9".to_string());
+        assert!(!matches_constraints(
+            &context,
+            &constraints,
+            &flipt::SegmentMatchType::All,
+            "entity-1",
+        )
+        .unwrap());
     }
 
     matches_string_tests! {

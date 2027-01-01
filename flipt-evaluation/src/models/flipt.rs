@@ -127,6 +127,8 @@ pub enum ConstraintComparisonType {
     DateTime,
     #[serde(rename = "ENTITY_ID_CONSTRAINT_COMPARISON_TYPE")]
     EntityId,
+    #[serde(rename = "SEMVER_CONSTRAINT_COMPARISON_TYPE")]
+    Semver,
     #[default]
     #[serde(other)]
     #[serde(rename = "UNKNOWN_CONSTRAINT_COMPARISON_TYPE")]

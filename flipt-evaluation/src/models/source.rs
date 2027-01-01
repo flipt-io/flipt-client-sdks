@@ -124,4 +124,12 @@ mod tests {
 
         assert_eq!(ConstraintComparisonType::Unknown, constraint.r#type);
     }
+
+    #[test]
+    fn test_deserialize_constraint_comparison_type_semver() {
+        let json = r#"{"type":"SEMVER_CONSTRAINT_COMPARISON_TYPE","property":"version","operator":"gte","value":"1.2.3"}"#;
+        let constraint: SegmentConstraint = serde_json::from_str(json).unwrap();
+
+        assert_eq!(ConstraintComparisonType::Semver, constraint.r#type);
+    }
 }
