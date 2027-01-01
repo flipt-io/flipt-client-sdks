@@ -29,7 +29,7 @@ jobs:
 
       - name: Run Integration Tests (${{ matrix.group }})
         run: |
-          dagger run go run ./test --groups ${{ matrix.group }}
+          dagger api with-session go run ./test --groups ${{ matrix.group }}
 
   test-ffi:
     strategy:
@@ -54,4 +54,4 @@ jobs:
 
       - name: Run Integration Tests (${{ matrix.sdk }})
         run: |
-          dagger run go run ./test --sdks ${{ matrix.sdk }}
+          dagger api with-session go run ./test --sdks ${{ matrix.sdk }}

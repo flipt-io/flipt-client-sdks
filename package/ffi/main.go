@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"dagger.io/dagger"
+	"dagger.io/dagger/core"
 	"go.flipt.io/flipt/client-sdks/package/ffi/platform"
 	"go.flipt.io/flipt/client-sdks/package/ffi/sdks"
 	"golang.org/x/mod/semver"
@@ -80,7 +81,9 @@ func run() error {
 
 	defer client.Close()
 
-	dir := client.Host().Directory(".", dagger.HostDirectoryOpts{
+	q := core.NewQuery(client)
+
+	dir := q.Host().Directory(".", core.HostDirectoryOpts{
 		Exclude:   []string{".github/", "package/", "test/", ".git/"},
 		Gitignore: false,
 	})
@@ -113,7 +116,7 @@ func run() error {
 		}
 	}
 
-	tmpDir := client.Host().Directory(tmpPath, dagger.HostDirectoryOpts{
+	tmpDir := q.Host().Directory(tmpPath, core.HostDirectoryOpts{
 		Gitignore: false,
 	})
 
@@ -121,15 +124,15 @@ func run() error {
 
 	for _, s := range builds {
 		g.Go(take(func() error {
-			if err := downloadFFI(ctx, client, s, tmpPath); err != nil {
+			if err := downloadFFI(ctx, q, s, tmpPath); err != nil {
 				return err
 			}
 
-			container := client.Container(dagger.ContainerOpts{
-				Platform: dagger.Platform("linux/amd64"),
+			container := q.Container(core.ContainerOpts{
+				Platform: core.Platform("linux/amd64"),
 			})
 
-			return s.Build(ctx, client, container, dir, tmpDir, sdks.BuildOpts{
+			return s.Build(ctx, q, container, dir, tmpDir, sdks.BuildOpts{
 				Tag:       tag,
 				EngineTag: engineTag,
 				Push:      push,
@@ -259,7 +262,7 @@ func latestEngineVersion(latest string, releases []release) string {
 	return latest
 }
 
-func downloadFFI(ctx context.Context, client *dagger.Client, sdk sdks.SDK, tmpDir string) error {
+func downloadFFI(ctx context.Context, q *core.Query, sdk sdks.SDK, tmpDir string) error {
 	packages := sdk.SupportedPlatforms()
 
 	for _, pkg := range packages {
@@ -273,7 +276,7 @@ func downloadFFI(ctx context.Context, client *dagger.Client, sdk sdks.SDK, tmpDi
 			url = fmt.Sprintf("https://github.com/flipt-io/flipt-client-sdks/releases/download/flipt-engine-ffi-%s/flipt-engine-ffi-%s.%s", engineTag, pkg.ID, ext)
 		)
 
-		container := client.Container().From("debian:bookworm-slim").
+		container := q.Container().From("debian:bookworm-slim").
 			WithExec(args("apt-get update")).
 			WithExec(args("apt-get install -y wget p7zip-full")).
 			WithExec(args("mkdir -p /tmp/dl")).

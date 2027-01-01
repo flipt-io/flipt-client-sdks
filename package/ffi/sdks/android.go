@@ -6,7 +6,7 @@ import (
 	"os"
 	"os/exec"
 
-	"dagger.io/dagger"
+	"dagger.io/dagger/core"
 	"go.flipt.io/flipt/client-sdks/package/ffi/platform"
 )
 
@@ -22,7 +22,7 @@ func (s *AndroidSDK) SupportedPlatforms() []platform.Platform {
 	}
 }
 
-func (s *AndroidSDK) Build(ctx context.Context, client *dagger.Client, container *dagger.Container, hostDirectory *dagger.Directory, tmpDirectory *dagger.Directory, opts BuildOpts) error {
+func (s *AndroidSDK) Build(ctx context.Context, q *core.Query, container *core.Container, hostDirectory *core.Directory, tmpDirectory *core.Directory, opts BuildOpts) error {
 	// the directory structure of the tmp directory is as follows:
 	// tmp/android_x86_64/
 	// tmp/android_aarch64/
@@ -99,7 +99,7 @@ func (s *AndroidSDK) Build(ctx context.Context, client *dagger.Client, container
 		WithExec([]string{"bin/sdkmanager", "--install", "cmdline-tools;latest"}).
 		WithExec([]string{"bin/sdkmanager", "--install", "cmake;3.22.1"}).
 		WithDirectory("/src", hostDirectory.Directory("flipt-client-kotlin-android")).
-		WithDirectory("/src/src/main/cpp/libs", hostDirectory.Directory("staging"), dagger.ContainerWithDirectoryOpts{
+		WithDirectory("/src/src/main/cpp/libs", hostDirectory.Directory("staging"), core.ContainerWithDirectoryOpts{
 			Include: staticInclude,
 		}).
 		WithFile("/src/src/main/cpp/include/flipt_engine.h", hostDirectory.File("flipt-engine-ffi/include/flipt_engine.h")).
@@ -134,10 +134,10 @@ func (s *AndroidSDK) Build(ctx context.Context, client *dagger.Client, container
 	}
 
 	var (
-		sonatypePortalUsername = client.SetSecret("sonatype-portal-username", os.Getenv("SONATYPE_PORTAL_USERNAME"))
-		sonatypePortalPassword = client.SetSecret("sonatype-portal-password", os.Getenv("SONATYPE_PORTAL_PASSWORD"))
-		pgpPrivateKey          = client.SetSecret("pgp-private-key", os.Getenv("PGP_PRIVATE_KEY"))
-		pgpPassphrase          = client.SetSecret("pgp-passphrase", os.Getenv("PGP_PASSPHRASE"))
+		sonatypePortalUsername = q.SetSecret("sonatype-portal-username", os.Getenv("SONATYPE_PORTAL_USERNAME"))
+		sonatypePortalPassword = q.SetSecret("sonatype-portal-password", os.Getenv("SONATYPE_PORTAL_PASSWORD"))
+		pgpPrivateKey          = q.SetSecret("pgp-private-key", os.Getenv("PGP_PRIVATE_KEY"))
+		pgpPassphrase          = q.SetSecret("pgp-passphrase", os.Getenv("PGP_PASSPHRASE"))
 	)
 
 	_, err = container.WithSecretVariable("SONATYPE_PORTAL_USERNAME", sonatypePortalUsername).

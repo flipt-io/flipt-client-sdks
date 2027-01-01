@@ -7,7 +7,7 @@ import (
 	"os/exec"
 	"strings"
 
-	"dagger.io/dagger"
+	"dagger.io/dagger/core"
 )
 
 type BuildOpts struct {
@@ -16,19 +16,19 @@ type BuildOpts struct {
 }
 
 type SDK interface {
-	Build(ctx context.Context, client *dagger.Client, container *dagger.Container, hostDirectory *dagger.Directory, opts BuildOpts) error
+	Build(ctx context.Context, q *core.Query, container *core.Container, hostDirectory *core.Directory, opts BuildOpts) error
 }
 
 type BaseSDK struct{}
 
-func buildWasmJS(ctx context.Context, client *dagger.Client, container *dagger.Container, hostDirectory *dagger.Directory, opts BuildOpts, target string, clientDir string) error {
+func buildWasmJS(ctx context.Context, q *core.Query, container *core.Container, hostDirectory *core.Directory, opts BuildOpts, target string, clientDir string) error {
 	rust := container.From("rust:1.89.0-bookworm").
 		WithWorkdir("/src").
 		WithDirectory("/src/flipt-engine-ffi", hostDirectory.Directory("flipt-engine-ffi")).
-		WithDirectory("/src/flipt-engine-wasm", hostDirectory.Directory("flipt-engine-wasm"), dagger.ContainerWithDirectoryOpts{
+		WithDirectory("/src/flipt-engine-wasm", hostDirectory.Directory("flipt-engine-wasm"), core.ContainerWithDirectoryOpts{
 			Exclude: []string{"pkg/", ".gitignore"},
 		}).
-		WithDirectory("/src/flipt-engine-wasm-js", hostDirectory.Directory("flipt-engine-wasm-js"), dagger.ContainerWithDirectoryOpts{
+		WithDirectory("/src/flipt-engine-wasm-js", hostDirectory.Directory("flipt-engine-wasm-js"), core.ContainerWithDirectoryOpts{
 			Exclude: []string{"pkg/", ".gitignore"},
 		}).
 		WithDirectory("/src/flipt-evaluation", hostDirectory.Directory("flipt-evaluation")).
@@ -36,7 +36,7 @@ func buildWasmJS(ctx context.Context, client *dagger.Client, container *dagger.C
 
 	if wasmPackPath, err := exec.LookPath("wasm-pack"); err == nil {
 		rust = rust.
-			WithFile("/usr/local/bin/wasm-pack", client.Host().File(wasmPackPath)).
+			WithFile("/usr/local/bin/wasm-pack", q.Host().File(wasmPackPath)).
 			WithExec(args("chmod +x /usr/local/bin/wasm-pack"))
 	} else {
 		rust = rust.WithExec(args("cargo install wasm-pack"))
@@ -54,10 +54,10 @@ func buildWasmJS(ctx context.Context, client *dagger.Client, container *dagger.C
 	}
 
 	container = container.From("node:21.2-bookworm").
-		WithDirectory("/src", hostDirectory.Directory(clientDir), dagger.ContainerWithDirectoryOpts{
+		WithDirectory("/src", hostDirectory.Directory(clientDir), core.ContainerWithDirectoryOpts{
 			Exclude: []string{".node_modules/", ".gitignore", "pkg/", "dist/", "wasm/"},
 		}).
-		WithDirectory("/src/src/wasm", rust.Directory("/src/flipt-engine-wasm-js/pkg"), dagger.ContainerWithDirectoryOpts{
+		WithDirectory("/src/src/wasm", rust.Directory("/src/flipt-engine-wasm-js/pkg"), core.ContainerWithDirectoryOpts{
 			Exclude: []string{".node_modules/", ".gitignore", "package.json", "README.md", "LICENSE"},
 		}).
 		WithWorkdir("/src").
@@ -80,7 +80,7 @@ func buildWasmJS(ctx context.Context, client *dagger.Client, container *dagger.C
 		return fmt.Errorf("NPM_API_KEY is not set")
 	}
 
-	npmAPIKeySecret := client.SetSecret("npm-api-key", os.Getenv("NPM_API_KEY"))
+	npmAPIKeySecret := q.SetSecret("npm-api-key", os.Getenv("NPM_API_KEY"))
 
 	_, err = container.WithSecretVariable("NPM_TOKEN", npmAPIKeySecret).
 		WithExec(args("npm config set -- //registry.npmjs.org/:_authToken ${NPM_TOKEN}")).

@@ -8,7 +8,7 @@ import (
 	"os"
 	"strings"
 
-	"dagger.io/dagger"
+	"dagger.io/dagger/core"
 	"go.flipt.io/flipt/client-sdks/package/ffi/platform"
 )
 
@@ -24,15 +24,15 @@ func (s *SwiftSDK) SupportedPlatforms() []platform.Platform {
 	}
 }
 
-func (s *SwiftSDK) Build(ctx context.Context, client *dagger.Client, container *dagger.Container, hostDirectory *dagger.Directory, tmpDirectory *dagger.Directory, opts BuildOpts) error {
+func (s *SwiftSDK) Build(ctx context.Context, q *core.Query, container *core.Container, hostDirectory *core.Directory, tmpDirectory *core.Directory, opts BuildOpts) error {
 	pat := os.Getenv("GITHUB_TOKEN")
 	if pat == "" && opts.Push {
 		return errors.New("GITHUB_TOKEN environment variable must be set")
 	}
 
 	var (
-		secretPAT        = client.SetSecret("gh-token", pat)
-		secretEncodedPAT = client.SetSecret("gh-token-encoded", base64.URLEncoding.EncodeToString([]byte("pat:"+pat)))
+		secretPAT        = q.SetSecret("gh-token", pat)
+		secretEncodedPAT = q.SetSecret("gh-token-encoded", base64.URLEncoding.EncodeToString([]byte("pat:"+pat)))
 	)
 
 	gitUserName := os.Getenv("GIT_USER_NAME")

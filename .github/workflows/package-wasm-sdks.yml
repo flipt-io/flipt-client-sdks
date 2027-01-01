@@ -40,4 +40,4 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ steps.generate_token.outputs.token }}
         run: |
-          dagger run go run ./package/wasm --sdks=${{ inputs.sdks }} --push=true --tag=${{ inputs.tag }}
+          dagger api with-session go run ./package/wasm --sdks=${{ inputs.sdks }} --push=true --tag=${{ inputs.tag }}

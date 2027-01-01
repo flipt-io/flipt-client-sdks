@@ -7,7 +7,7 @@ import (
 	"os"
 	"strings"
 
-	"dagger.io/dagger"
+	"dagger.io/dagger/core"
 	"go.flipt.io/flipt/client-sdks/package/ffi/platform"
 )
 
@@ -24,7 +24,7 @@ type BuildOpts struct {
 
 type SDK interface {
 	SupportedPlatforms() []platform.Platform
-	Build(ctx context.Context, client *dagger.Client, container *dagger.Container, hostDirectory *dagger.Directory, tmpDirectory *dagger.Directory, opts BuildOpts) error
+	Build(ctx context.Context, q *core.Query, container *core.Container, hostDirectory *core.Directory, tmpDirectory *core.Directory, opts BuildOpts) error
 }
 
 type BaseSDK struct{}
